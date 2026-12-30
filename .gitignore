@@ -4,3 +4,9 @@ music/
 node_modules/
 dist/
 .DS_Store
+.worktrees/
+*.m4a
+*.mp3
+*.mp4
+*.wav
+*.flac
