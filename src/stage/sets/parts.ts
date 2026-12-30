@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { col, mat, type Hex, type MatOptions } from '../kit'
-import type { Stage } from '../stage'
+import { SUN } from '../fx'
+import { col, mat, NOISE, type Hex, type MatOptions } from '../kit'
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3()
 
@@ -45,11 +45,55 @@ export const hang = (a: [number, number, number], b: [number, number, number], s
 
 export const lathe = (p: [number, number][], n = 24) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n)
 
-/** 舞台上的三盏大灯，给天色会变的场景用 */
-export function lamps(st: Stage) {
-  const c = st.scene.children, d = c.filter((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight)
-  return { key: d.find(l => l.castShadow)!, rim: d.find(l => !l.castShadow)!, fill: c.find((o): o is THREE.HemisphereLight => o instanceof THREE.HemisphereLight)! }
+/** 一圈环形的面，贴图绕着圈贴，字头朝外。立着，面朝 +z */
+export function dial(r0: number, r1: number, seg = 96) {
+  const g = new THREE.BufferGeometry(), p: number[] = [], n: number[] = [], u: number[] = [], q: number[] = []
+  for (let i = 0; i <= seg; i++) {
+    const a = Math.PI / 2 - (i / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a)
+    p.push(c * r0, s * r0, 0, c * r1, s * r1, 0); n.push(0, 0, 1, 0, 0, 1); u.push(i / seg, 0, i / seg, 1)
+    if (i < seg) { const k = i * 2; q.push(k, k + 3, k + 2, k, k + 1, k + 3) }
+  }
+  // 顺时针走，面要翻过来朝前
+  for (let i = 0; i < q.length; i += 3) [q[i + 1], q[i + 2]] = [q[i + 2], q[i + 1]]
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q)
+  return g
 }
+
+/** 一条烟：路径每帧给，宽窄随高度变，丝丝缕缕往上走 */
+export class Smoke extends THREE.Mesh {
+  readonly u: Record<string, THREE.IUniform>
+  private p: THREE.BufferAttribute
+  constructor(color: Hex, readonly n = 72, private w0 = 0.03, private w1 = 0.34, power = 1) {
+    const g = new THREE.BufferGeometry(), u: number[] = [], q: number[] = []
+    for (let i = 0; i <= n; i++) { u.push(0, i / n, 1, i / n); if (i < n) { const k = i * 2; q.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) } }
+    const p = new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3); p.setUsage(THREE.DynamicDrawUsage)
+    g.setAttribute('position', p); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q)
+    const un = { uTime: SUN.uTime, c: { value: col(color).multiplyScalar(power) }, on: { value: 1 }, s: { value: Math.random() * 40 }, tip: { value: 1 } }
+    super(g, new THREE.ShaderMaterial({
+      uniforms: un, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: NOISE + `varying vec2 v;uniform vec3 c;uniform float on,s,uTime,tip;void main(){float y=v.y,x=v.x-.5;float t=uTime*.55;
+ float w=(vn(vec2(y*5.-t*1.4,s))-.5)*.5*y;float a=0.;
+ for(int i=0;i<4;i++){float f=float(i);float o=(f-1.5)*.2*smoothstep(.0,.5,y)+.13*sin(y*(9.+f*3.)-t*(3.+f)+f*2.1+s)*smoothstep(.05,.6,y)+w*.4;float d=abs(x-o);a+=smoothstep(.16-.02*f,0.,d)*(.38+.3*vn(vec2(y*9.-t*4.+f*7.,s+f)));}
+ a+=.16*smoothstep(.5,.0,abs(x));a*=smoothstep(0.,.03,y)*(1.-smoothstep(tip-.3,tip,y))*smoothstep(.5,.36,abs(x));gl_FragColor=vec4(c,clamp(a*on,0.,1.));}`,
+    }))
+    this.u = un; this.p = p
+    this.frustumCulled = false; this.renderOrder = 3
+  }
+  /** at(t) 给出 t（0 根部，1 末端）处的位置，写进 o */
+  shape(at: (t: number, o: THREE.Vector3) => void) {
+    const a = P, b = S, p = this.p
+    for (let i = 0; i <= this.n; i++) {
+      const t = i / this.n
+      at(t, a); at(Math.min(1, t + 0.01), b); if (t >= 1) { b.copy(a); at(0.99, V); b.add(a).sub(V) }
+      let dx = b.x - a.x, dy = b.y - a.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l
+      const w = (this.w0 + (this.w1 - this.w0) * Math.sqrt(t)) * 0.5
+      p.setXYZ(i * 2, a.x + dy * w, a.y - dx * w, a.z); p.setXYZ(i * 2 + 1, a.x - dy * w, a.y + dx * w, a.z)
+    }
+    p.needsUpdate = true
+  }
+}
+const V = new THREE.Vector3()
 
 /** 从 0 走到 1 再回到 0 的一段戏：go() 开始，每帧 step()，v 是现在有多强 */
 export class Beat {
