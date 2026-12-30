@@ -26,11 +26,11 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   const set = loadSettings()
   const save = () => saveSettings(set)
   let mode: Mode = 'hello', cur = 8, have = new Set<string>(), game: Game | null = null, auto = false, silent = false, ended = 0
-  let virt = 0, stopped = 0, unlocked = false, shown = -1, counted = 9
+  let building = false, virt = 0, stopped = 0, unlocked = false, shown = -1, counted = 9
   const song = () => songs[cur]
 
   // ---------- 界面骨架 ----------
-  const veil = el('<div id="veil"></div>'); document.body.append(veil)
+  const veil = el('<div id="veil"><span>搭台子呢，马上</span></div>'); document.body.append(veil)
   const hello = el(`<div class="layer"><div class="shade"></div><div class="hero hi"><h1 style="font-family:GFat;font-size:10.5em" class="big">${[...ink('fat', '小克蹦迪')].map(c => `<b style="font-weight:400;display:inline-block">${c}</b>`).join('')}</h1><div class="meta">14 首歌，14 个场子</div><div class="meta" style="margin-top:2.2em;font-size:1.5em"><span>按 <kbd>空格</kbd> 开蹦</span></div></div></div>`)
   const pick = el(`<div class="layer"><div class="shade"></div><div class="logo"><b>小</b><b>克</b><b>蹦</b><b>迪</b></div><div class="wheel"></div>
     <div class="hero"><div class="no num"><span></span><i></i></div><h1></h1><div class="meta"></div><div class="levels on">${LEVELS.map(l => `<button data-l="${l.id}">${l.name}</button>`).join('')}</div></div>
@@ -81,9 +81,12 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
       veil.classList.remove('off')
       await new Promise(r => setTimeout(r, 200))
       if (i !== cur) return
-      stage.load(songs[i]); shown = i
+      building = true; stage.load(songs[i]); shown = i
       const c = stage.set.look.ring ?? stage.set.look.key[0]
       document.documentElement.style.setProperty('--a', `#${col(c).getHexString()}`); keys.theme(c, stage.set.look.keys)
+      await stage.ready
+      if (shown === i) building = false
+      if (i !== cur) return
     }
     virt = chorus(songs[i])[0]
     requestAnimationFrame(() => requestAnimationFrame(() => veil.classList.add('off')))
@@ -235,7 +238,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   function frame(now: number) {
     requestAnimationFrame(frame)
     const ms = now - prev, dt = Math.min(0.05, ms / 1000); prev = now
-    if (shown < 0) return
+    if (shown < 0 || building) return
     pace(ms)
     const s = songs[shown]
     let t: number
@@ -256,6 +259,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   }
   void (async () => {
     fit(); paint(); needs(); stage.side = 1; go('hello')
+    void gl.warm(keys.scene, keys.cam, true)
     have = await library.have().catch(() => new Set<string>()); needs()
     await scene(); requestAnimationFrame(frame)
   })()

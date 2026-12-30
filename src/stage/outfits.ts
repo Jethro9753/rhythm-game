@@ -93,8 +93,9 @@ const MAKE: Record<number, Make> = {
     const green = mat('#1f9d55', { rough: 0.85 }), hat = g(mesh(lathe([[0.62, 0], [0.63, 0.03], [0.4, 0.05], [0.37, 0.3], [0.28, 0.36], [0, 0.34]], 36), green), mesh(cyl(0.395, 0.405, 0.08, 36), mat('#0f5c36', { rough: 0.6 }), 0, 0.09, 0))
     hat.scale.z = 0.72
     wear('head', at(hat, 0, 0, 0, 0, 0, -0.08))
-    const beads = g(), wood = mat('#6b2f1a', { rough: 0.25 })
-    for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, e = 0.5; beads.add(mesh(ball(i ? 0.045 : 0.07, 12), i ? wood : mat('#e85a7a', { rough: 0.3 }), Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** e * 0.64, -0.12 - 0.12 * Math.cos(a), Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** e * 0.4)) }
+    const bead = new THREE.InstancedMesh(ball(0.045, 12), mat('#6b2f1a', { rough: 0.25 }), 25), beads = g(bead), T = new THREE.Matrix4()
+    bead.castShadow = bead.receiveShadow = true
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, e = 0.5, x = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** e * 0.64, y = -0.12 - 0.12 * Math.cos(a), z = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** e * 0.4; if (i) bead.setMatrixAt(i - 1, T.makeTranslation(x, y, z)); else beads.add(mesh(ball(0.07, 12), mat('#e85a7a', { rough: 0.3 }), x, y, z)) }
     wear('body', beads)
     return { crewHat: { geo: lathe([[0.6, 0], [0.4, 0.04], [0.36, 0.28], [0, 0.32]], 24), mat: green } }
   },

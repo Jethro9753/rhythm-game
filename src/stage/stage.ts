@@ -62,6 +62,8 @@ export class Stage {
   /** 布景想让整个画面歪一点（弧度），比如喝多了 */
   tilt = 0
   calm = false
+  /** 这一场的着色器编译好了没有 */
+  ready: Promise<void> = Promise.resolve()
   private looked = 0
 
   constructor(readonly gl: Gl) {
@@ -90,7 +92,7 @@ export class Stage {
     this.fever = 0; this.tilt = 0; this.next = null; this.view = { ...HOME }; this.aim = { ...HOME }
     this.robot.dance('groove', 0); this.robot.heat = 0; this.robot.look('open')
     this.combo.set(0, 0)
-    this.gl.warm(this.scene, this.cam)
+    this.ready = this.gl.warm(this.scene, this.cam)
   }
 
   private light(L: Look) {

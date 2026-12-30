@@ -12,6 +12,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--a); outline
 /* 换场时盖一下 */
 #veil { position: fixed; inset: 0; background: #0b0a0c; opacity: 1; transition: opacity .32s ease; pointer-events: none; }
 #veil.off { opacity: 0; }
+#veil span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 20px; color: var(--cream); opacity: 0; transition: opacity .3s .7s; }
+#veil:not(.off) span { opacity: .8; }
+#veil.off span { transition: none; }
 
 /* 键帽样的提示 */
 kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 2em; height: 1.9em; padding: 0 .6em; margin: 0 .18em; font: inherit; font-size: .92em; color: var(--ink); background: linear-gradient(#fffaf0, #ebe3d2); border-radius: .42em; box-shadow: 0 .2em 0 #b9ae98, 0 .34em .7em rgba(0, 0, 0, .4); transform: translateY(-.1em); vertical-align: middle; }

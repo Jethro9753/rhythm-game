@@ -27,15 +27,17 @@ if (new URLSearchParams(location.search).has('still')) {
     __next: (dt: number) => { for (let q = 0; q < dt - 1e-6; q += dt / 4) { at += dt / 4; game.tick(at); keys.tick(stage.tick(at, dt / 4, game).beat, dt / 4, game.song, game) } stage.render(); gl.over(keys.scene, keys.cam) },
     __still: async (o: Parameters<typeof still>[3]) => {
       game = await still(stage, keys, songs, o); at = o.at
+      await stage.ready
       const t = performance.now()
       gl.renderer.info.autoReset = false; gl.renderer.info.reset()
+      const before = gl.renderer.info.programs!.map(p => p.cacheKey)
       stage.render()
       const { calls, triangles } = gl.renderer.info.render
       gl.over(keys.scene, keys.cam)
       const px = new Uint8Array(4), c = gl.renderer.getContext(); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px)
       // 第二遍不含编译，用来比哪场更重
       const t2 = performance.now(); stage.render(); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); const again = Math.round(performance.now() - t2); gl.over(keys.scene, keys.cam)
-      return { ms: Math.round(t2 - t), again, calls, triangles }
+      return { ms: Math.round(t2 - t), again, calls, triangles, late: gl.renderer.info.programs!.filter(p => !before.includes(p.cacheKey)).map(p => p.name) }
     },
   })
 } else {

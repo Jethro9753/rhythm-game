@@ -147,10 +147,13 @@ export class Gl {
   }
 
   /** 把这一场用到的着色器先编译好，免得特效第一次出现时卡一下 */
-  warm(scene: THREE.Scene, cam: THREE.Camera) {
-    this.renderer.setRenderTarget(this.main)
-    this.renderer.compile(scene, cam)
+  async warm(scene: THREE.Scene, cam: THREE.Camera, screen = false) {
+    this.renderer.setRenderTarget(screen ? null : this.main)
+    if (screen) this.renderer.toneMapping = THREE.NeutralToneMapping
+    const done = this.renderer.compileAsync(scene, cam)
+    this.renderer.toneMapping = THREE.NoToneMapping
     this.renderer.setRenderTarget(null)
+    await done.catch(() => {})
   }
 
   /** 直接盖在成片上面画，不参与后期 */
