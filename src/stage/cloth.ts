@@ -4,8 +4,9 @@ type G = CanvasRenderingContext2D
 /** 一朵牡丹：外层花瓣大而深，往里越来越小越亮 */
 export function peony(g: G, x: number, y: number, r: number, tones: string[], seed = 1, heart = '#f2c14e') {
   const R = rng(seed), n = tones.length
+  g.save(); g.lineJoin = 'round'
   for (let q = 0; q < n; q++) {
-    const rr = r * (1 - q / (n + 0.6)), petals = 9 - q
+    const rr = r * (1 - q / (n + 0.6)), petals = 8 - q
     for (let i = 0; i < petals; i++) {
       const a = (i / petals) * TAU + q * 0.5 + R() * 0.25, pr = rr * (0.5 + R() * 0.08), cx = x + Math.cos(a) * rr * 0.52, cy = y + Math.sin(a) * rr * 0.52
       const f = g.createRadialGradient(x + Math.cos(a) * rr * 0.15, y + Math.sin(a) * rr * 0.15, 0, cx, cy, pr * 1.15)
@@ -16,9 +17,13 @@ export function peony(g: G, x: number, y: number, r: number, tones: string[], se
       g.moveTo(x + px * rr * 0.05, y + py * rr * 0.05)
       g.bezierCurveTo(x + px * rr * 0.3 + nx * pr, y + py * rr * 0.3 + ny * pr, x + px * rr + nx * pr * 0.9, y + py * rr + ny * pr * 0.9, x + px * rr * 0.93, y + py * rr * 0.93)
       g.bezierCurveTo(x + px * rr - nx * pr * 0.9, y + py * rr - ny * pr * 0.9, x + px * rr * 0.3 - nx * pr, y + py * rr * 0.3 - ny * pr, x + px * rr * 0.05, y + py * rr * 0.05)
-      g.fill()
+      // 每片花瓣压一点影、勾一道亮边，叠起来才有层次
+      g.shadowColor = 'rgba(70,0,16,.5)'; g.shadowBlur = pr * 0.3; g.shadowOffsetX = -px * pr * 0.1; g.shadowOffsetY = -py * pr * 0.1; g.fill()
+      g.shadowColor = 'transparent'; g.globalAlpha = 0.55; g.strokeStyle = tones[Math.min(n - 1, q + 2)]; g.lineWidth = Math.max(0.8, r * 0.012); g.stroke()
+      g.globalAlpha = 0.22; g.strokeStyle = tones[Math.max(0, q - 1)]; g.lineWidth = Math.max(0.6, r * 0.008); g.beginPath(); for (const v of [-0.4, 0, 0.4]) { g.moveTo(x + px * rr * 0.25, y + py * rr * 0.25); g.lineTo(x + px * rr * 0.8 + nx * pr * v, y + py * rr * 0.8 + ny * pr * v) } g.stroke(); g.globalAlpha = 1
     }
   }
+  g.restore()
   g.fillStyle = heart
   for (let i = 0; i < 12; i++) { const a = R() * TAU, d = R() * r * 0.12; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.028, 0, TAU); g.fill() }
 }

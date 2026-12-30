@@ -73,7 +73,7 @@ export class Keys {
     const r = new THREE.DirectionalLight('#cfe4ff', 0.8); r.position.set(7, 3, -4); this.scene.add(r)
     this.cam.position.z = VIEW / 2 / Math.tan((9 * Math.PI) / 180)
     // 底下压一层暗，亮背景上也看得清
-    const dim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'varying float y;void main(){y=uv.y;gl_Position=vec4(position.xy,.999,1.);}', fragmentShader: 'varying float y;uniform float a;void main(){float k=clamp(1.-y/.5,0.,1.);gl_FragColor=vec4(.02,.018,.02,a*k*k*(3.-2.*k)*.74);}', transparent: true, depthWrite: false, depthTest: false }))
+    const dim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'varying float y;void main(){y=uv.y;gl_Position=vec4(position.xy,.999,1.);}', fragmentShader: 'varying float y;uniform float a;void main(){float k=clamp(1.-y/.5,0.,1.);gl_FragColor=vec4(.02,.018,.02,a*k*k*(3.-2.*k)*.74);}', blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false, depthTest: false }))
     dim.name = 'dim'; dim.renderOrder = -1; dim.frustumCulled = false; this.scene.add(dim)
     this.scene.add(this.board)
     this.board.rotation.x = (60 * Math.PI) / 180
