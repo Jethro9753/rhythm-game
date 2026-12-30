@@ -2,6 +2,7 @@ import { offsetFrom } from '../core/calibrate'
 import { makeChart } from '../core/chart'
 import { beatAt, timeAt } from '../core/clock'
 import { makeGame } from '../core/game'
+import { dropKey } from '../core/key'
 import { best, record } from '../core/records'
 import { loadSettings, saveSettings } from '../core/settings'
 import type { Dir, Game, GameEvent, Library, Player, Result, Song } from '../core/types'
@@ -60,7 +61,9 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   const chorus = (s: Song) => { const p = s.parts.find(p => p.kind === 'chorus') ?? s.parts[1]; return [timeAt(s, p.at), timeAt(s, p.at + Math.min(64, p.len))] as [number, number] }
   function paint() {
     const s = song(), n = songs.length, b = best(s.id, set.level), [f, k] = face(s)
-    items.forEach((e, i) => { let d = ((i - cur + n * 1.5) % n) - n / 2; if (d < -n / 2) d += n; const y = d === 0 ? 0 : d < 0 ? -14.4 + (d + 1) * 2.6 : 11.4 + (d - 1) * 2.6; e.style.transform = `translateY(calc(${y}em - 50%))`; e.style.opacity = d === 0 || d < -2 || d > 3 ? '0' : String(0.92 - (Math.abs(d) - 1) * 0.3); e.style.pointerEvents = d && Math.abs(d) < 4 ? 'auto' : 'none' })
+    // 窗口矮的时候，会撞上标题和下面提示的那几行不显示
+    const half = innerHeight / 2 / parseFloat(getComputedStyle(pick).fontSize)
+    items.forEach((e, i) => { let d = ((i - cur + n * 1.5) % n) - n / 2; if (d < -n / 2) d += n; const y = d === 0 ? 0 : d < 0 ? -14.4 + (d + 1) * 2.6 : 11.4 + (d - 1) * 2.6; e.style.transform = `translateY(calc(${y}em - 50%))`; const off = d === 0 || d < -2 || d > 3 || y < 7 - half || y > half - 6.2; e.style.opacity = off ? '0' : String(0.92 - (Math.abs(d) - 1) * 0.3); e.style.pointerEvents = off ? 'none' : 'auto' })
     const h = q(hero, 'h1')
     h.textContent = s.title; h.style.fontFamily = f; h.style.fontSize = `${(s.title.length > 6 ? 5.5 : 6.7) * k}em`
     q(hero, '.no span').textContent = String(s.n).padStart(2, '0')
@@ -101,7 +104,8 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   }
   const need = q(pick, '.need'), file = el('<input type="file" multiple accept=".mp4,.m4a,.mp3,.aac,.wav,.flac,.ogg" style="display:none">') as HTMLInputElement
   document.body.append(file)
-  need.onclick = () => file.click(); file.onchange = () => { if (file.files?.length) void take(file.files); file.value = '' }
+  let retry: (() => void) | null = null
+  need.onclick = () => (retry ? retry() : file.click()); file.onchange = () => { if (file.files?.length) void take(file.files); file.value = '' }
   function needs() { const n = songs.length - have.size; need.style.display = n ? '' : 'none'; if (n) need.innerHTML = have.size ? `<strong>还差 ${n} 首的音乐</strong>把那段 43 分钟的录音拖到这里，或者点一下选文件。` : `<strong>先放音乐</strong>把那段 43 分钟的录音拖到这里，或者点一下选文件。只要一次，存在你自己电脑里，不会上传。` }
   async function take(files: Iterable<File>) {
     need.style.display = ''; need.innerHTML = '<strong>正在拆歌</strong><span>马上好</span><div class="bar"><i></i></div>'
@@ -112,6 +116,14 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
       preview()
     } catch (e) { need.innerHTML = `<strong>没读成</strong>${e instanceof Error ? e.message : ''} 点一下重新选。` }
   }
+  /** 主人自己的链接：把加密的歌下来存好，边下边能玩 */
+  async function own() {
+    retry = null
+    const r = await library.fetchOwn(p => { need.style.display = ''; need.innerHTML = `<strong>正在拿歌 ${p.done} / ${p.of}</strong>已经到的可以先玩。<div class="bar"><i style="width:${(100 * p.done) / p.of}%"></i></div>` }, song()).catch(() => null)
+    if (!r || !r.left.length) { needs(); return }
+    need.style.display = ''; retry = () => { if (r.badKey) { dropKey(); location.reload() } else void own() }
+    need.innerHTML = r.badKey ? '<strong>钥匙不对</strong>换那条完整的链接再开一次。' : `<strong>还有 ${r.left.length} 首没下下来</strong>网不太顺，点一下接着下。`
+  }
   addEventListener('dragover', e => { e.preventDefault(); pick.classList.add('drop') })
   addEventListener('dragleave', e => { if (!e.relatedTarget) pick.classList.remove('drop') })
   addEventListener('drop', e => { e.preventDefault(); pick.classList.remove('drop'); if (e.dataTransfer?.files.length) { if (mode === 'hello') wake(); void take(e.dataTransfer.files) } })
@@ -119,12 +131,26 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   // ---------- 开打 ----------
   const word = q(hud, '.word'), late = q(hud, '.late'), card = q(hud, '.card'), tip = q(hud, '.tip'), score = q(hud, '.score .num'), line = q(hud, '.line')
   let points = 0
+  let starting = false
   async function start(watch = false) {
+    if (starting) return
+    starting = true
+    try { await begin(watch) } finally { starting = false }
+  }
+  async function begin(watch: boolean) {
     clearTimeout(playT); player.stop(0.12)
     const s = song()
     if (shown !== cur) await scene()
+    // 歌还没下完：等它一下
+    let missing = !have.has(s.id)
+    if (!missing) {
+      const words = q(veil, 'span'), was = words.textContent, slow = setTimeout(() => { words.textContent = '歌还在路上'; veil.classList.remove('off') }, 300)
+      missing = !(await library.bytes(s).catch(() => null))
+      clearTimeout(slow); veil.classList.add('off'); setTimeout(() => { words.textContent = was }, 400)
+      if (s !== song()) return
+    }
     clearTimeout(playT)
-    auto = watch; silent = !have.has(s.id); ended = 0; points = 0; counted = 4
+    auto = watch; silent = missing; ended = 0; points = 0; counted = 4
     game = makeGame(s, makeChart(s, set.level), { offset: set.offset, auto })
     game.on(react)
     keys.reset(); stage.play = 1; stage.side = 0; stage.calm = set.calm
@@ -222,7 +248,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     if (set.quality === 'high') gl.scale = 1
     gl.resize(w, h, r); stage.resize(w, h); keys.resize(w, h)
   }
-  addEventListener('resize', fit)
+  addEventListener('resize', () => { fit(); paint() })
   // 卡就把画面分辨率降一点，不卡再慢慢加回来
   let sum = 0, cnt = 0, calm = 0
   function pace(ms: number) {
@@ -261,7 +287,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   void (async () => {
     fit(); paint(); needs(); stage.side = 1; go('hello')
     void gl.warm(keys.scene, keys.cam, true)
-    have = await library.have().catch(() => new Set<string>()); needs()
+    have = await library.have().catch(() => new Set<string>()); needs(); void own()
     await scene(); requestAnimationFrame(frame)
   })()
   /** 截图检查用 */

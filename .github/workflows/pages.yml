@@ -25,6 +25,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # 加密过的歌单独放在 songs 分支；没有这个分支也照样发布
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: songs
+          path: .songs
+      - run: if ls .songs/*.bin >/dev/null 2>&1; then mkdir -p dist/songs && cp .songs/*.bin dist/songs/; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

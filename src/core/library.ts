@@ -1,4 +1,5 @@
 import type { AddProgress, Library, Song } from './types'
+import { unlock } from './key'
 import { readAac, toAdts, type Aac } from './mp4'
 
 /** 用户手里那一整段录音：43 分 24 秒，这么多个 AAC 包 */
@@ -21,7 +22,7 @@ function byName(songs: Song[], file: string): Song | undefined {
 /** 起止包写进钥匙里：以后切点改了，旧的自然不再认 */
 const keyOf = (s: Song) => `${s.id}:${s.packets[0]}-${s.packets[1]}`
 
-export function makeLibrary(songs: Song[]): Library {
+export function makeLibrary(songs: Song[], key = ''): Library {
   const store = openStore()
   let near: Promise<Set<string>> | undefined
   /** 本机开发时，music/ 里有哪些歌 */
@@ -35,8 +36,26 @@ export function makeLibrary(songs: Song[]): Library {
     return toAdts(aac)
   }
 
+  /** 正在下的，同一首不下两遍 */
+  const coming = new Map<string, Promise<boolean>>()
+  const fetchOne = (song: Song): Promise<boolean> => {
+    let p = coming.get(song.id)
+    if (!p) {
+      p = (async () => {
+        const r = await fetch(`songs/${String(song.n).padStart(2, '0')}.bin`)
+        if (!r.ok) throw new Error(`《${song.title}》没下下来`)
+        const bytes = single(song, await unlock(key, await r.arrayBuffer()))
+        if (bytes) await store.put(keyOf(song), bytes)
+        return !!bytes
+      })().finally(() => coming.delete(song.id))
+      coming.set(song.id, p)
+    }
+    return p
+  }
+
   return {
     async have() {
+      if (key) return new Set(songs.map((s) => s.id))
       const keys = new Set(await store.keys()), local = await nearby()
       return new Set(songs.filter((s) => keys.has(keyOf(s)) || local.has(s.id) || tucked(s)).map((s) => s.id))
     },
@@ -80,9 +99,27 @@ export function makeLibrary(songs: Song[]): Library {
       if (kept) return kept
       const inside = tucked(song)?.textContent
       if (inside) return single(song, unpack(inside))
+      if (key) return (await fetchOne(song)) ? store.get(keyOf(song)) : null
       if (!(await nearby()).has(song.id)) return null
       const r = await fetch(musicUrl(song)).catch(() => null)
       return r?.ok ? single(song, await r.arrayBuffer()) : null
+    },
+
+    async fetchOwn(on, first) {
+      if (!key) return { left: [], badKey: false }
+      const kept = new Set(await store.keys()), todo = songs.filter((s) => !kept.has(keyOf(s)) && !tucked(s)), left: Song[] = []
+      let badKey = false
+      todo.sort((a, b) => Number(b === first) - Number(a === first))
+      const say = () => on?.({ done: songs.length - todo.length + i, of: songs.length, note: '' })
+      let i = 0
+      if (todo.length) say()
+      for (const song of todo) {
+        if (badKey) { left.push(song); continue }
+        const ok = await fetchOne(song).catch((e: unknown) => { badKey = (e as Error)?.name === 'OperationError'; return false })
+        if (ok) { i++; say() } else left.push(song)
+      }
+      if (i) void globalThis.navigator?.storage?.persist?.().catch(() => false)
+      return { left, badKey }
     },
 
     clear: () => store.clear(),

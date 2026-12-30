@@ -142,8 +142,10 @@ export interface Library {
   have(): Promise<Set<string>>
   /** 收下用户拖进来的文件：整段录音，或单独切好的歌。认不出的放进 unknown */
   add(files: Iterable<File>, on?: (p: AddProgress) => void): Promise<{ added: string[]; unknown: string[] }>
-  /** 可以直接交给 decodeAudioData 的字节；没有这首歌返回 null */
+  /** 可以直接交给 decodeAudioData 的字节；没有这首歌返回 null。有钥匙而还没下过的，现下 */
   bytes(song: Song): Promise<ArrayBuffer | null>
+  /** 有钥匙时，把网上那份加密的歌都下来、解开、存好，first 那首排最前。返回还差哪几首；没有钥匙返回空 */
+  fetchOwn(on?: (p: AddProgress) => void, first?: Song): Promise<{ left: Song[]; badKey: boolean }>
   clear(): Promise<void>
 }
 

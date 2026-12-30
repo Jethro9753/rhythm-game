@@ -1,6 +1,7 @@
 import './ui/fonts.css'
 import './ui/app.css'
 import data from './data/songs.json'
+import { takeKey } from './core/key'
 import { makeLibrary } from './core/library'
 import { makePlayer } from './core/player'
 import { loadSettings } from './core/settings'
@@ -42,6 +43,8 @@ if (new URLSearchParams(location.search).has('still')) {
     },
   })
 } else {
-  const library = makeLibrary(songs)
+  const library = makeLibrary(songs, takeKey())
+  // 网页开着的时候又点了带钥匙的链接：重新来一遍
+  addEventListener('hashchange', () => { if (location.hash.includes('k=')) location.reload() })
   Object.assign(window, { __app: startApp({ songs, gl, stage, keys, library, player: makePlayer(library) }) })
 }
