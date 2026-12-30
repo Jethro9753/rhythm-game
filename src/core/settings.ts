@@ -1,7 +1,7 @@
 import type { Settings } from './types'
 
 const KEY = 'rhythm-game.settings'
-const DEFAULTS: Settings = { level: 'easy', offset: 0, music: 0.8, fx: 0.8, quality: 'auto', calm: false }
+const DEFAULTS: Settings = { level: 'normal', offset: 0, music: 0.8, fx: 0.8, quality: 'auto', calm: false }
 
 /** 一项一项地认，坏掉的那一项用默认值 */
 export function loadSettings(): Settings {
@@ -11,7 +11,7 @@ export function loadSettings(): Settings {
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : other
   const one = <T>(v: unknown, of: readonly T[], other: T) => (of.includes(v as T) ? (v as T) : other)
   return {
-    level: one(raw.level, ['easy', 'normal', 'hard'], DEFAULTS.level),
+    level: one(raw.level, ['easy', 'normal', 'hard', 'crazy'], DEFAULTS.level),
     offset: num(raw.offset, -500, 500, DEFAULTS.offset),
     music: num(raw.music, 0, 1, DEFAULTS.music),
     fx: num(raw.fx, 0, 1, DEFAULTS.fx),

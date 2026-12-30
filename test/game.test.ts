@@ -113,7 +113,7 @@ describe('连击、热度、得分', () => {
     expect(of('fever').length).toBe(6)
   })
 
-  it.each(['easy', 'normal', 'hard'] as Level[])('%s：全 perfect 正好一百万', (level) => {
+  it.each(['easy', 'normal', 'hard', 'crazy'] as Level[])('%s：全 perfect 正好一百万', (level) => {
     const { game, of } = setup(makeChart(song, level))
     game.chart.turns.forEach((_, i) => play(game, i, 0))
     game.tick(song.length)
@@ -131,7 +131,7 @@ describe('连击、热度、得分', () => {
 
 describe('时间跳变和自动演示', () => {
   it('一次跳到最后，和一帧一帧走，事件完全一样', () => {
-    for (const auto of [true, false]) for (const level of ['easy', 'normal', 'hard'] as Level[]) {
+    for (const auto of [true, false]) for (const level of ['easy', 'normal', 'hard', 'crazy'] as Level[]) {
       const chart = makeChart(song, level), a = setup(chart, { auto }), b = setup(chart, { auto })
       for (let t = -2; t < song.length; t += 1 / 60) a.game.tick(t)
       a.game.tick(song.length)

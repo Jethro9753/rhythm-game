@@ -5,7 +5,7 @@ import { comfortable, makeChart, MAX_RATE, pressed } from '../src/core/chart'
 import type { Chart, Level, Song } from '../src/core/types'
 import { fakeSong } from './songs'
 
-const LEVELS: Level[] = ['easy', 'normal', 'hard']
+const LEVELS: Level[] = ['easy', 'normal', 'hard', 'crazy']
 const real = list as unknown as Song[]
 const fakes = [70, 110, 128, 174, 220].map((bpm) => fakeSong(bpm, { id: `fake-${bpm}`, title: `假歌 ${bpm}` }))
 const short = fakeSong(120, { id: 'short', title: '没有前奏尾奏', length: 60, tempo: [[0, 0], [120, 60]], parts: [{ at: 0, len: 120, kind: 'verse', energy: 0.5 }] })
@@ -28,7 +28,7 @@ describe.each([...fakes, short, ...real])('$title', (song) => {
       const rate = t.keys.length / (timeAt(song, t.hit) - timeAt(song, t.start))
       expect(rate).toBeLessThanOrEqual(MAX_RATE[level])
       expect(comfortable(pressed(t), rate)).toBe(true)
-      if (level !== 'hard') expect(t.flip).not.toContain(true)
+      if (level === 'easy' || level === 'normal') expect(t.flip).not.toContain(true)
     })
     expect(turns[0].start).toBeGreaterThanOrEqual(4)
 
@@ -41,26 +41,34 @@ describe.each([...fakes, short, ...real])('$title', (song) => {
   })
 
   it('回合长短和键数符合难度', () => {
-    const easy = makeChart(song, 'easy'), normal = makeChart(song, 'normal'), hard = makeChart(song, 'hard')
+    const easy = makeChart(song, 'easy'), normal = makeChart(song, 'normal'), hard = makeChart(song, 'hard'), crazy = makeChart(song, 'crazy')
     const slow = song.bpm <= 130 // 更快的歌会被上限压下来
     const kind = (beat: number) => song.parts.findLast((p) => p.at <= beat)!.kind
     easy.turns.slice(0, -1).forEach((t, i) => {
       expect(bars(easy, i)).toBe(2)
-      expect(t.keys.length).toBeGreaterThanOrEqual(2)
-      expect(t.keys.length).toBeLessThanOrEqual(5)
+      expect(t.keys.length).toBeGreaterThanOrEqual(slow ? 3 : 2)
+      expect(t.keys.length).toBeLessThanOrEqual(6)
     })
     normal.turns.slice(0, -1).forEach((t, i) => {
       const chorus = kind(t.start + 0.5) === 'chorus'
       expect(bars(normal, i)).toBe(chorus ? 1 : 2)
-      expect(t.keys.length).toBeLessThanOrEqual(chorus ? 5 : 8)
-      if (slow) expect(t.keys.length).toBeGreaterThanOrEqual(chorus ? 3 : 4)
+      expect(t.keys.length).toBeLessThanOrEqual(chorus ? 7 : 9)
+      if (slow) expect(t.keys.length).toBeGreaterThanOrEqual(chorus ? 4 : 5)
     })
-    hard.turns.slice(0, -1).forEach((t, i) => {
-      if (bars(hard, i) === 1) expect(t.keys.length).toBeLessThanOrEqual(8)
-      if (slow) expect(t.keys.length).toBeGreaterThanOrEqual(4)
-    })
-    expect(hard.turns.filter((_, i) => bars(hard, i) === 1).length).toBeGreaterThan(hard.turns.length / 2)
-    expect(hard.turns.some((t) => t.flip.includes(true))).toBe(true)
+    for (const [c, lo, hi] of [[hard, 6, 9], [crazy, 8, 11]] as const) {
+      c.turns.slice(0, -1).forEach((t, i) => {
+        if (bars(c, i) === 1) expect(t.keys.length).toBeLessThanOrEqual(hi)
+        if (slow) expect(t.keys.length).toBeGreaterThanOrEqual(lo)
+      })
+      expect(c.turns.filter((_, i) => bars(c, i) === 1).length).toBeGreaterThan(c.turns.length / 2)
+      expect(c.turns.some((t) => t.flip.includes(true))).toBe(true)
+    }
+  })
+
+  it('一档比一档键多，同一档里数量有变化', () => {
+    const all = LEVELS.map((l) => makeChart(song, l)), dense = all.map((c) => average(c.turns.map((t, i) => t.keys.length / bars(c, i))))
+    for (let i = 1; i < dense.length; i++) expect(dense[i]).toBeGreaterThan(dense[i - 1])
+    if (song.bpm <= 130) for (const c of all) expect(new Set(c.turns.map((t) => t.keys.length)).size).toBeGreaterThanOrEqual(4)
   })
 
   it.each(LEVELS)('%s：越往后键越多，开头最少', (level) => {

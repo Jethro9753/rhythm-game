@@ -2,19 +2,22 @@ import type { Chart, Dir, Level, Part, Song, Turn } from './types'
 import { beatAt, timeAt } from './clock'
 
 /** 每秒最多几个键：键数 ÷（从能按到该按空格的秒数）。歌再快也不超过，宁可少给几个 */
-export const MAX_RATE: Record<Level, number> = { easy: 1.8, normal: 3.4, hard: 5 }
+export const MAX_RATE: Record<Level, number> = { easy: 2, normal: 4.3, hard: 5.6, crazy: 7.2 }
 /** 比这个快就算「手快」，不给上下连按和三连 */
 const FAST = 3.5
 
 /** 每种长度（小节）的回合给几个键：[最少, 最多] */
 const RANGE: Record<Level, Record<1 | 2, [number, number]>> = {
-  easy: { 1: [2, 3], 2: [2, 5] },
-  normal: { 1: [3, 5], 2: [4, 8] },
-  hard: { 1: [4, 8], 2: [6, 10] },
+  easy: { 1: [2, 4], 2: [3, 6] },
+  normal: { 1: [4, 7], 2: [5, 9] },
+  hard: { 1: [6, 9], 2: [9, 13] },
+  crazy: { 1: [8, 11], 2: [10, 15] },
 }
-const FINALE: Record<Level, number> = { easy: 6, normal: 10, hard: 12 }
+const FINALE: Record<Level, number> = { easy: 7, normal: 11, hard: 14, crazy: 16 }
+/** 反键：多少回合里有、有的话至少占几成 */
+const FLIP: Record<Level, [number, number]> = { easy: [0, 0], normal: [0, 0], hard: [0.65, 0.15], crazy: [0.85, 0.25] }
 
-const WAVE = [-0.25, 0, -0.1, 0.2]
+const WAVE = [-0.3, 0.05, -0.12, 0.3]
 
 /** 隔这么多小节以上，换段落时才空一小节 */
 const REST_EVERY = 12
@@ -33,6 +36,7 @@ const MOVES: Record<Level, Dir[][]> = {
   easy: [...DOUBLES, ...SIMPLE],
   normal: [...DOUBLES, ...SIMPLE, ...FULLER],
   hard: [...DOUBLES, ...SIMPLE, ...FULLER],
+  crazy: [...DOUBLES, ...SIMPLE, ...FULLER],
 }
 
 /**
@@ -54,7 +58,7 @@ export function comfortable(keys: Dir[], rate: number): boolean {
 export const pressed = (turn: Turn): Dir[] => turn.keys.map((k, i) => (turn.flip[i] ? 3 - k : k) as Dir)
 
 export function makeChart(song: Song, level: Level): Chart {
-  const rand = random(`${song.id}/${level}`)
+  const rand = random(`${song.id}/${level}`), wild = level === 'hard' || level === 'crazy'
   const turns: Turn[] = []
   const partAt = (bar: number): Part => song.parts.findLast((p) => p.at <= bar * 4) ?? song.parts[0]
 
@@ -78,7 +82,7 @@ export function makeChart(song: Song, level: Level): Chart {
     const before = turns.at(-1)
     let hand = string(n, n / room, MOVES[level], rand)
     for (let k = 0; k < 5 && before && String(hand) === String(pressed(before)); k++) hand = string(n, n / room, MOVES[level], rand)
-    const flip = level === 'hard' && i >= 4 && (last || rand() < 0.65) ? flips(n, last ? 1 : push, rand) : hand.map(() => false)
+    const flip = wild && i >= 4 && (last || rand() < FLIP[level][0]) ? flips(n, FLIP[level][1] + 0.25 * (last ? 1 : push), rand) : hand.map(() => false)
     turns.push({ i, start, hit, keys: hand.map((d, k) => (flip[k] ? 3 - d : d) as Dir), flip, finale: last })
   }
 
@@ -87,10 +91,11 @@ export function makeChart(song: Song, level: Level): Chart {
     const part = partAt(bar), entering = bar > first && partAt(bar - 1) !== part
     let bars: 1 | 2 = 2
     if (level === 'normal' && part.kind === 'chorus') bars = 1
-    if (level === 'hard') {
-      // 头两个回合、前奏、安静的过门用 8 拍，其余六个里有一个 8 拍喘口气
+    if (wild) {
+      const breath = level === 'hard' ? 6 : 8
+      // 头两个回合、前奏、安静的过门用 8 拍，其余每六个（最难的八个）里有一个 8 拍喘口气
       const calm = turns.length < 2 || part.kind === 'intro' || (part.kind === 'break' && part.energy < 0.5)
-      if (!(calm || turns.length % 6 === 5) || bar + 2 > finale || partAt(bar + 1) !== part) bars = 1
+      if (!(calm || turns.length % breath === breath - 1) || bar + 2 > finale || partAt(bar + 1) !== part) bars = 1
     }
     const blocked = bars === 2 && (bar + 2 > finale || (level === 'normal' && partAt(bar + 1).kind === 'chorus'))
     if (blocked || (entering && bar - rested >= REST_EVERY)) {
@@ -120,8 +125,8 @@ function string(n: number, rate: number, moves: Dir[][], rand: () => number): Di
 }
 
 /** 哪几个是反键：多数时候挨在一起，好认 */
-function flips(n: number, push: number, rand: () => number): boolean[] {
-  const many = Math.max(1, Math.round(n * (0.15 + 0.25 * push))), out = Array<boolean>(n).fill(false)
+function flips(n: number, share: number, rand: () => number): boolean[] {
+  const many = Math.max(1, Math.round(n * share)), out = Array<boolean>(n).fill(false)
   const from = Math.floor(rand() * (n - many + 1)), apart = many > 1 && many * 2 <= n && rand() < 0.3
   for (let k = 0; k < many; k++) out[apart ? k * 2 + (from % 2) : from + k] = true
   return out.slice(0, n)

@@ -33,7 +33,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   const veil = el('<div id="veil"><span>搭台子呢，马上</span></div>'); document.body.append(veil)
   const hello = el(`<div class="layer"><div class="shade"></div><div class="hero hi"><h1 style="font-family:GFat;font-size:10.5em" class="big">${[...ink('fat', '小克蹦迪')].map(c => `<b style="font-weight:400;display:inline-block">${c}</b>`).join('')}</h1><div class="meta">14 首歌，14 个场子</div><div class="meta" style="margin-top:2.2em;font-size:1.5em"><span>按 <kbd>空格</kbd> 开蹦</span></div></div></div>`)
   const pick = el(`<div class="layer"><div class="shade"></div><div class="logo"><b>小</b><b>克</b><b>蹦</b><b>迪</b></div><div class="wheel"></div>
-    <div class="hero"><div class="no num"><span></span><i></i></div><h1></h1><div class="meta"></div><div class="levels on">${LEVELS.map(l => `<button data-l="${l.id}">${l.name}</button>`).join('')}</div></div>
+    <div class="hero"><div class="no num"><span></span><i></i></div><h1></h1><div class="meta"></div><div class="levels on">${LEVELS.map(l => `<button data-l="${l.id}">${l.name}</button>`).join('')}</div><div class="say"></div></div>
     <div class="foot"><span><kbd>↑</kbd><kbd>↓</kbd> 换歌</span><span><kbd>←</kbd><kbd>→</kbd> 换难度</span><button class="on start"><kbd>空格</kbd> 开始</button><button class="on auto"><kbd>A</kbd> 看它自己跳</button></div>
     <div class="corner on"><button class="full">全屏</button><button class="setb">设置</button></div>
     <button class="need on"></button></div>`)
@@ -60,12 +60,13 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   const chorus = (s: Song) => { const p = s.parts.find(p => p.kind === 'chorus') ?? s.parts[1]; return [timeAt(s, p.at), timeAt(s, p.at + Math.min(64, p.len))] as [number, number] }
   function paint() {
     const s = song(), n = songs.length, b = best(s.id, set.level), [f, k] = face(s)
-    items.forEach((e, i) => { let d = ((i - cur + n * 1.5) % n) - n / 2; if (d < -n / 2) d += n; const y = d === 0 ? 0 : d < 0 ? -10.6 + (d + 1) * 2.6 : 11 + (d - 1) * 2.6; e.style.transform = `translateY(calc(${y}em - 50%))`; e.style.opacity = d === 0 || d < -2 || d > 3 ? '0' : String(0.92 - (Math.abs(d) - 1) * 0.3); e.style.pointerEvents = d && Math.abs(d) < 4 ? 'auto' : 'none' })
+    items.forEach((e, i) => { let d = ((i - cur + n * 1.5) % n) - n / 2; if (d < -n / 2) d += n; const y = d === 0 ? 0 : d < 0 ? -14.4 + (d + 1) * 2.6 : 11.4 + (d - 1) * 2.6; e.style.transform = `translateY(calc(${y}em - 50%))`; e.style.opacity = d === 0 || d < -2 || d > 3 ? '0' : String(0.92 - (Math.abs(d) - 1) * 0.3); e.style.pointerEvents = d && Math.abs(d) < 4 ? 'auto' : 'none' })
     const h = q(hero, 'h1')
     h.textContent = s.title; h.style.fontFamily = f; h.style.fontSize = `${(s.title.length > 6 ? 5.5 : 6.7) * k}em`
     q(hero, '.no span').textContent = String(s.n).padStart(2, '0')
     q(hero, '.meta').innerHTML = `<span><span class="num2">${s.bpm}</span> 拍</span><span class="num2">${mmss(s.length)}</span><span>${b ? `最好 <span class="num2">${b.rank}　${wan(b.score)}</span>` : '还没玩过'}</span>`
     for (const e of pick.querySelectorAll<HTMLElement>('.levels button')) e.classList.toggle('me', e.dataset.l === set.level)
+    q(hero, '.say').textContent = LEVELS.find(l => l.id === set.level)!.say
   }
   function choose(i: number) {
     cur = (i + songs.length) % songs.length
@@ -128,7 +129,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     game.on(react)
     keys.reset(); stage.play = 1; stage.side = 0; stage.calm = set.calm
     const [f] = face(s)
-    q(card, 'h2').textContent = s.title; q(card, 'h2').style.fontFamily = f; q(card, 'h2').style.fontSize = `${s.title.length > 6 ? 5.8 : 7}em`; q(card, 'p').textContent = auto ? '看它自己跳' : LEVELS.find(l => l.id === set.level)!.name
+    q(card, 'h2').textContent = s.title; q(card, 'h2').style.fontFamily = f; q(card, 'h2').style.fontSize = `${s.title.length > 6 ? 5.8 : 7}em`; q(card, 'p').textContent = silent ? '还没放音乐，先空蹦' : auto ? '看它自己跳' : LEVELS.find(l => l.id === set.level)!.name
     q(hud, '.name').innerHTML = `${s.title}<small>${auto ? '看它自己跳' : LEVELS.find(l => l.id === set.level)!.name}</small>`
     tip.classList.remove('show'); word.className = 'word'; late.className = 'late'
     for (const i of hud.querySelectorAll('.lamps i')) i.classList.remove('on_')

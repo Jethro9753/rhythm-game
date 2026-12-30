@@ -48,6 +48,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .levels button { padding: .42em 1.05em .46em; border-radius: .5em; opacity: .72; transition: background .2s, color .2s, opacity .2s; }
 .levels button:hover { opacity: 1; }
 .levels button.me { background: var(--cream); color: var(--ink); opacity: 1; }
+.hero .say { margin-top: .7em; font-size: 1.12em; opacity: .85; }
 .foot { position: absolute; left: 4.2em; bottom: 2.7em; font-size: 1.08em; display: flex; gap: 1.9em; opacity: .95; }
 .corner { position: absolute; right: 3.2em; top: 2.9em; display: flex; gap: 1.6em; font-size: 1.12em; }
 .corner button { opacity: .82; padding: .3em 0; } .corner button:hover { opacity: 1; color: var(--a); }

@@ -1,6 +1,11 @@
 import type { Judge, Level, Result } from '../core/types'
 
-export const LEVELS: { id: Level; name: string }[] = [{ id: 'easy', name: '轻松' }, { id: 'normal', name: '标准' }, { id: 'hard', name: '上头' }]
+export const LEVELS: { id: Level; name: string; say: string }[] = [
+  { id: 'easy', name: '轻松', say: '一排 3 到 7 个键，按错不用重来' },
+  { id: 'normal', name: '标准', say: '一排 5 到 11 个键' },
+  { id: 'hard', name: '上头', say: '一排 6 到 14 个键，红键反着按' },
+  { id: 'crazy', name: '不要命', say: '一排 8 到 16 个键，手慢了别怪我' },
+]
 export const JUDGES: Record<Judge, string> = { perfect: '带劲', great: '不赖', good: '还行', bad: '悬', miss: '白瞎' }
 /** 按中时蹦出来的话，连得越多越夸张 */
 export function cheer(j: Judge, combo: number, chain: number): string {

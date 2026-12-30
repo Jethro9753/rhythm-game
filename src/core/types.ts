@@ -3,7 +3,7 @@
 /** 0 左 1 下 2 上 3 右 */
 export type Dir = 0 | 1 | 2 | 3
 export type Judge = 'perfect' | 'great' | 'good' | 'bad' | 'miss'
-export type Level = 'easy' | 'normal' | 'hard'
+export type Level = 'easy' | 'normal' | 'hard' | 'crazy'
 export type PartKind = 'intro' | 'verse' | 'build' | 'chorus' | 'break' | 'outro'
 
 /** 歌的一段。at、len 以拍计，从小节线开始 */
