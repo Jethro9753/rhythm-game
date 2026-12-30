@@ -9,8 +9,6 @@ import { Beat, Bits, lathe } from './parts'
 const G = -0.3
 /** 一张牌多大：宽、高、厚 */
 const TW = 0.5, TH = 0.68, TD = 0.36
-/** 34 种牌面，贴图上 9 列 4 行 */
-const NUM = '一二三四五六七八九'
 interface Tower { x: number; z: number; w: number; h: number; band: number; h0: number; first: number; ry: number; now: number; off: number }
 interface Piece { x: number; z: number; fx: number; fz: number; tx: number; tz: number; t: number; red: boolean; word: number }
 
@@ -104,7 +102,8 @@ export class S12 extends Set {
       const red = '#c0281f', green = '#1b7a4c', blue = '#20407e'
       g.fillStyle = '#f5ecd8'; g.fillRect(0, 0, W, HH); g.textAlign = 'center'; g.textBaseline = 'middle'
       const cell = (i: number, draw: () => void) => { g.save(); g.translate((i % 9) * C + C / 2, Math.floor(i / 9) * H + H / 2); draw(); g.restore() }
-      const n = ink('song', NUM), wan = ink('song', '萬')
+      // 34 种牌面，贴图上 9 列 4 行
+      const n = ink('song', '一二三四五六七八九'), wan = ink('song', '萬')
       for (let i = 0; i < 9; i++) cell(i, () => { g.fillStyle = blue; g.font = fontAt('song', 84); g.fillText(n[i], 0, -46); g.fillStyle = red; g.font = fontAt('song', 96); g.fillText(wan, 0, 46) })
       // 筒：一圈套一圈
       const dot = (x: number, y: number, r: number, k: string) => { g.fillStyle = k; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.fillStyle = '#f5ecd8'; g.beginPath(); g.arc(x, y, r * 0.72, 0, TAU); g.fill(); g.fillStyle = k; for (let q = 0; q < 8; q++) { const a = (q / 8) * TAU; g.beginPath(); g.arc(x + Math.cos(a) * r * 0.47, y + Math.sin(a) * r * 0.47, r * 0.15, 0, TAU); g.fill() } g.beginPath(); g.arc(x, y, r * 0.2, 0, TAU); g.fill() }
@@ -128,7 +127,7 @@ export class S12 extends Set {
     plan.forEach(([x, z, w, h0, h, band, ry], i) => { this.towers.push({ x, z, w, h, h0, band, ry, first: this.at.length, now: 0, off: R() }); for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) this.at.push({ tower: i, c, r, f: 0, face: (R() * 34) | 0, flip: R() < 0.2 ? 1 : 0, was: 0, wait: -1, lit: R() }) })
     const g = box(TW - 0.012, TH - 0.012, TD, 0.045, 2).clone(); g.userData = {}
     this.aT = new THREE.InstancedBufferAttribute(new Float32Array(this.at.length * 2), 2); this.aT.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', this.aT)
-    const m = mat('#ffffff', { rough: 0.24, env: 0.7 })
+    const m = Object.assign(mat('#ffffff', { rough: 0.24, env: 0.7 }), { faces: tex }) // 挂在材质上，换歌时才会一起释放
     m.onBeforeCompile = s => {
       s.uniforms.faces = { value: tex }
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aT;varying vec2 vT;varying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=aT;vP=position;')
