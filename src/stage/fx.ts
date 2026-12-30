@@ -34,6 +34,8 @@ export interface SprayOptions {
   add?: boolean
   /** 飘的时候左右晃 */
   flutter?: number
+  /** 金属那样的高光 */
+  shine?: number
 }
 export interface Drop { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; size: number; color?: THREE.Color }
 
@@ -52,8 +54,8 @@ export class Spray extends THREE.Mesh {
     const a = [mk('aPos', 3), mk('aVel', 3), mk('aT', 4), mk('aCol', 3)]
     a[2].array.fill(-1e4)
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...SUN, color: { value: col(color) }, map: { value: o.map ?? null }, k: { value: new THREE.Vector4(o.gravity ?? 6, o.drag ?? 0.6, o.spin ?? 6, o.floor ?? -1e3) }, e: { value: new THREE.Vector2(o.glow ?? 0, o.flutter ?? 0) } },
-      vertexShader: LIT_HEAD + ROT + /* glsl */ `attribute vec3 aPos,aVel,aCol;attribute vec4 aT;uniform vec4 k;uniform vec2 e;varying vec3 vn_,vc;varying vec2 vu;varying float vz,va;
+      uniforms: { ...SUN, color: { value: col(color) }, map: { value: o.map ?? null }, k: { value: new THREE.Vector4(o.gravity ?? 6, o.drag ?? 0.6, o.spin ?? 6, o.floor ?? -1e3) }, e: { value: new THREE.Vector2(o.glow ?? 0, o.flutter ?? 0) }, shine: { value: o.shine ?? 0 } },
+      vertexShader: LIT_HEAD + ROT + /* glsl */ `attribute vec3 aPos,aVel,aCol;attribute vec4 aT;uniform vec4 k;uniform vec2 e;varying vec3 vn_,vc,vw;varying vec2 vu;varying float vz,va;
 void main(){float t=uTime-aT.x,l=t/aT.y;vu=uv;vc=aCol;va=1.;
  if(t<0.||l>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  float d=max(k.y,.001);vec3 p=aPos+aVel*(1.-exp(-d*t))/d;p.y-=.5*k.x*t*t/(1.+d*t*.6);
@@ -61,10 +63,10 @@ void main(){float t=uTime-aT.x,l=t/aT.y;vu=uv;vc=aCol;va=1.;
  float still=step(k.w,p.y);p.y=max(p.y,k.w);
  vec3 ax=normalize(vec3(sin(aT.w*91.),cos(aT.w*57.),sin(aT.w*23.+1.)));mat3 r=rotA(ax,aT.w*6.28+k.z*(.4+fract(aT.w*7.))*min(t,still>.5?t:1.));
  float s=aT.z*smoothstep(0.,.06,l)*(1.-smoothstep(.78,1.,l));
- vec4 q=viewMatrix*vec4(p+r*(position*s),1.);vz=-q.z;vn_=r*normal;gl_Position=projectionMatrix*q;}`,
-      fragmentShader: LIT_HEAD + /* glsl */ `uniform vec3 color;uniform vec2 e;varying vec3 vn_,vc;varying vec2 vu;varying float vz,va;${o.map ? 'uniform sampler2D map;' : ''}
+ vw=p+r*(position*s);vec4 q=viewMatrix*vec4(vw,1.);vz=-q.z;vn_=r*normal;gl_Position=projectionMatrix*q;}`,
+      fragmentShader: LIT_HEAD + /* glsl */ `uniform vec3 color;uniform vec2 e;uniform float shine;varying vec3 vn_,vc,vw;varying vec2 vu;varying float vz,va;${o.map ? 'uniform sampler2D map;' : ''}
 void main(){vec3 c=color*vc;${o.map ? 'vec4 q=texture2D(map,vu);if(q.a<.4)discard;c*=q.rgb;' : ''}vec3 n=normalize(vn_);if(!gl_FrontFacing)n=-n;
- vec3 r=lit(c,n)+c*e.x;gl_FragColor=vec4(foggy(r,vz),1.);}`,
+ vec3 r=lit(c,n)+c*e.x;if(shine>0.){vec3 V=normalize(cameraPosition-vw),R=reflect(-V,n);float up=R.y*.5+.5;r=mix(r,c*(mix(uLow,uTop,up)*1.6+uKey*.25),.6*shine)+uKey*mix(vec3(1.),c,.5)*(pow(max(dot(R,uDir),0.),26.)*2.6+smoothstep(.15,.5,R.y)*smoothstep(.95,.6,R.y)*.35)*shine;}gl_FragColor=vec4(foggy(r,vz),1.);}`,
       side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     })
     if (o.add) { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false }

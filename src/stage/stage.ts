@@ -95,6 +95,7 @@ export class Stage {
   private light(L: Look) {
     const put = (l: THREE.DirectionalLight, [c, p, at]: Look['key']) => { l.color.set(c as THREE.ColorRepresentation); l.intensity = p; l.position.set(...at).normalize().multiplyScalar(14) }
     put(this.key, L.key); put(this.rim, L.rim)
+    this.spot.color.set(L.key[0]); this.gl.flashColor.set(L.key[0])
     this.fill.color.set(L.fill[0]); this.fill.groundColor.set(L.fill[1]); this.fill.intensity = L.fill[2]
     this.scene.fog = new THREE.Fog(L.fog[0] as THREE.ColorRepresentation, L.fog[1], L.fog[2])
     SUN.uKey.value.set(L.key[0]).multiplyScalar(L.key[1] / Math.PI); SUN.uDir.value.set(...L.key[2]).normalize()
@@ -198,7 +199,7 @@ export class Stage {
     this.combo.update(dt, k.kick)
     this.set.tickDrifts(dt)
     this.set.update(k)
-    this.spot.intensity = 0.8 + k.hit * 3.2 + this.fever * 0.35
+    this.spot.intensity = 0.7 + k.hit * 2.2 + this.fever * 0.25
     const u = (this.sky.material as THREE.ShaderMaterial).uniforms
     u.uBeat.value = k.beat; u.uFever.value = k.fever; u.uHit.value = k.hit; u.uEnergy.value = k.energy
     this.camera(k, dt)
