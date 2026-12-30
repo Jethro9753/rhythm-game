@@ -125,7 +125,10 @@ void main(){
 
   /** 强调色，外加键帽的底色和箭头色 */
   theme(c: Hex, k: { base?: Hex; ink?: Hex; dim?: number } = {}) {
-    this.accent.set(c); IVORY.set(k.base ?? '#f3eee2'); INK.set(k.ink ?? '#26221f'); this.dim = k.dim ?? 1
+    this.accent.set(c)
+    // 太浅的颜色压深一点，按过的键才认得出来
+    const q = this.accent.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace); this.accent.setHSL(q.h, Math.max(q.s, 0.82), Math.min(q.l, 0.6), THREE.SRGBColorSpace)
+    IVORY.set(k.base ?? '#f3eee2'); INK.set(k.ink ?? '#26221f'); this.dim = k.dim ?? 1
     PALE.copy(INK).lerp(IVORY, 0.25); this.label.color.copy(PALE)
   }
   resize(w: number, h: number) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.scaleK = Math.min(1, (w / h) / 1.45) }

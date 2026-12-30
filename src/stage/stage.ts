@@ -4,7 +4,7 @@ import { Combo } from './combo'
 import { Conductor, type Tick } from './conductor'
 import { Rings, SUN } from './fx'
 import { Gl, type Grade } from './gl'
-import { clamp, col, damp, hitEnv, NOISE } from './kit'
+import { clamp, col, damp, free, hitEnv, NOISE } from './kit'
 import { FALL, FINISH, MOVES, TRIP, type Move, type MoveName } from './moves'
 import { Crew, Robot } from './robot'
 import { dress, type Outfit } from './outfits'
@@ -75,7 +75,7 @@ export class Stage {
   }
 
   load(song: Song) {
-    if (this.set) { this.scene.remove(this.set.root, this.crew.root, this.combo.root, this.sky); this.set.dispose(); this.outfit.remove(); this.env?.dispose() }
+    if (this.set) { this.scene.remove(this.set.root, this.crew.root, this.combo.root, this.sky); this.set.dispose(); this.outfit.remove(); free(this.crew.root); free(this.combo.root); free(this.sky); this.env?.dispose() }
     this.song = song
     this.con = new Conductor(song)
     this.set = new SETS[song.n - 1](this)
@@ -90,6 +90,7 @@ export class Stage {
     this.fever = 0; this.tilt = 0; this.next = null; this.view = { ...HOME }; this.aim = { ...HOME }
     this.robot.dance('groove', 0); this.robot.heat = 0; this.robot.look('open')
     this.combo.set(0, 0)
+    this.gl.warm(this.scene, this.cam)
   }
 
   private light(L: Look) {

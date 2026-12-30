@@ -146,6 +146,13 @@ export class Gl {
     this.draw(this.mLast, null)
   }
 
+  /** 把这一场用到的着色器先编译好，免得特效第一次出现时卡一下 */
+  warm(scene: THREE.Scene, cam: THREE.Camera) {
+    this.renderer.setRenderTarget(this.main)
+    this.renderer.compile(scene, cam)
+    this.renderer.setRenderTarget(null)
+  }
+
   /** 直接盖在成片上面画，不参与后期 */
   over(scene: THREE.Scene, cam: THREE.Camera) {
     this.renderer.setRenderTarget(null)

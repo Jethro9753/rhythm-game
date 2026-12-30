@@ -264,6 +264,7 @@ export function bake(r: THREE.WebGLRenderer, w: number, h: number, frag: string,
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), old = r.getRenderTarget()
   q.frustumCulled = false; s.add(q); r.setRenderTarget(t); r.clear(); r.render(s, new THREE.Camera()); r.setRenderTarget(old)
   m.dispose(); q.geometry.dispose()
+  t.texture.addEventListener('dispose', () => t.dispose())
   return t.texture
 }
 /** 首尾相接的噪声贴图：r、g 两种粗细，纸纹、石纹都能用 */

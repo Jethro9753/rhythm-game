@@ -39,7 +39,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     <button class="need on"></button></div>`)
   const hud = el(`<div class="layer"><div class="line"></div><div class="name"></div><div class="score"><div class="num">0</div><div class="lamps"><i></i><i></i><i></i><i></i></div></div><div class="card"><h2></h2><p></p></div><div class="word"></div><div class="late"></div><div class="tip"></div></div>`)
   const pause = el(`<div class="layer on"><div class="mid"><h3>歇会儿</h3><div class="list"><button data-a="go">接着蹦</button><button data-a="again">从头来</button><button data-a="out">换一首</button></div></div></div>`)
-  const end = el(`<div class="layer on"><div class="shade"></div><div class="end"><div class="rank num"></div><div class="say"></div><div class="pts num"></div><div class="tally"></div><div class="act"><button class="main" data-a="again">再来一次</button><button data-a="out">换一首</button></div></div></div>`)
+  const end = el(`<div class="layer on"><div class="shade"></div><div class="end"><div class="rank num"></div><div class="say"></div><div class="pts num"></div><div class="tally"></div><div class="act"><button class="main" data-a="again">再来一次 <kbd>空格</kbd></button><button data-a="out">换一首 <kbd>Esc</kbd></button></div></div></div>`)
   const sets = el(`<div class="layer on"><div class="mid" style="width:33em"><h3>设置</h3>
     <label class="row"><span>音乐</span><input type="range" min="0" max="100" data-s="music"><output></output></label>
     <label class="row"><span>按键声</span><input type="range" min="0" max="100" data-s="fx"><output></output></label>
@@ -60,7 +60,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   const chorus = (s: Song) => { const p = s.parts.find(p => p.kind === 'chorus') ?? s.parts[1]; return [timeAt(s, p.at), timeAt(s, p.at + Math.min(64, p.len))] as [number, number] }
   function paint() {
     const s = song(), n = songs.length, b = best(s.id, set.level), [f, k] = face(s)
-    items.forEach((e, i) => { let d = ((i - cur + n * 1.5) % n) - n / 2; if (d < -n / 2) d += n; const y = d === 0 ? 0 : d < 0 ? -10.6 + (d + 1) * 2.6 : 11 + (d - 1) * 2.6; e.style.transform = `translateY(calc(${y}em - 50%))`; e.style.opacity = d === 0 || Math.abs(d) > 3 ? '0' : String(0.92 - (Math.abs(d) - 1) * 0.3); e.style.pointerEvents = d && Math.abs(d) < 4 ? 'auto' : 'none' })
+    items.forEach((e, i) => { let d = ((i - cur + n * 1.5) % n) - n / 2; if (d < -n / 2) d += n; const y = d === 0 ? 0 : d < 0 ? -10.6 + (d + 1) * 2.6 : 11 + (d - 1) * 2.6; e.style.transform = `translateY(calc(${y}em - 50%))`; e.style.opacity = d === 0 || d < -2 || d > 3 ? '0' : String(0.92 - (Math.abs(d) - 1) * 0.3); e.style.pointerEvents = d && Math.abs(d) < 4 ? 'auto' : 'none' })
     const h = q(hero, 'h1')
     h.textContent = s.title; h.style.fontFamily = f; h.style.fontSize = `${(s.title.length > 6 ? 5.5 : 6.7) * k}em`
     q(hero, '.no span').textContent = String(s.n).padStart(2, '0')
@@ -95,7 +95,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     if (!unlocked || !have.has(s.id)) return
     playT = window.setTimeout(() => { if (mode === 'pick' && song() === s) void player.play(s, { from: a, loop: [a, b], fade: 0.7 }).catch(() => {}) }, 120)
   }
-  const need = q(pick, '.need'), file = el('<input type="file" multiple accept="audio/*,video/mp4,.m4a,.mp3,.mp4" style="display:none">') as HTMLInputElement
+  const need = q(pick, '.need'), file = el('<input type="file" multiple accept=".mp4,.m4a,.mp3,.aac,.wav,.flac,.ogg" style="display:none">') as HTMLInputElement
   document.body.append(file)
   need.onclick = () => file.click(); file.onchange = () => { if (file.files?.length) void take(file.files); file.value = '' }
   function needs() { const n = songs.length - have.size; need.style.display = n ? '' : 'none'; if (n) need.innerHTML = have.size ? `<strong>还差 ${n} 首的音乐</strong>把那段 43 分钟的录音拖到这里，或者点一下选文件。` : `<strong>先放音乐</strong>把那段 43 分钟的录音拖到这里，或者点一下选文件。只要一次，存在你自己电脑里，不会上传。` }
@@ -161,7 +161,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     q(end, '.end').classList.add('show_'); stage.play = 0; stage.side = 1; go('result')
   }
   const leave = () => { player.stop(0.3); game = null; stage.play = 0; stage.side = 1; keys.reset(); paint(); go('pick'); void scene() }
-  const hold = () => { if (mode !== 'play' || ended) return; if (!silent) player.pause(); stopped = clock(); go('pause') }
+  const hold = () => { if (mode !== 'play' || ended) return; if (!silent) player.pause(); stopped = clock(); q(pause, '.list').querySelectorAll('button').forEach((b, i) => b.classList.toggle('me', i === 0)); go('pause') }
   const carry = () => { go('play'); if (silent) virt = stopped - 1.2; else player.resume(1.2) }
 
   // ---------- 设置、校准 ----------
@@ -259,5 +259,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     have = await library.have().catch(() => new Set<string>()); needs()
     await scene(); requestAnimationFrame(frame)
   })()
-  return { choose, start, get mode() { return mode }, get game() { return game }, player }
+  /** 截图检查用 */
+  const peek = (r: Result) => { last = r; fresh = true; results() }
+  return { choose, start, openSet, peek, get mode() { return mode }, get game() { return game }, player }
 }
