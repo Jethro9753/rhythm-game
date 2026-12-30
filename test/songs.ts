@@ -10,7 +10,7 @@ export function fakeSong(bpm = 128, over: Partial<Song> = {}): Song {
   ] as [Part['kind'], number, number][]) { parts.push({ at, len, kind, energy }); at += len }
   const lead = 0.4, length = lead + (at * 60) / bpm
   return {
-    id: 'fake', n: 1, title: '假歌', file: '01-假歌.m4a', packets: [0, Math.ceil((length * 48000) / 1024)], length, bpm,
+    id: 'fake', n: 1, title: '假歌', file: '01-假歌.m4a', packets: [0, Math.ceil((length * 48000) / 1024)], length, bpm, tonic: 9, minor: true,
     tempo: [[0, lead], [at, length]], parts, cues: [], pulse: { low: '', mid: '', high: '' }, ...over,
   }
 }

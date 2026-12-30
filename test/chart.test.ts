@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import list from '../src/data/songs.json'
 import { bpmAt, timeAt } from '../src/core/clock'
 import { comfortable, makeChart, MAX_RATE, pressed } from '../src/core/chart'
 import type { Chart, Level, Song } from '../src/core/types'
 import { fakeSong } from './songs'
 
 const LEVELS: Level[] = ['easy', 'normal', 'hard']
-// 真歌单还没放进来时只跑假歌
-const real = Object.values(import.meta.glob<{ default: Song[] }>('../src/data/songs.json', { eager: true })).flatMap((m) => m.default)
+const real = list as unknown as Song[]
 const fakes = [70, 110, 128, 174, 220].map((bpm) => fakeSong(bpm, { id: `fake-${bpm}`, title: `假歌 ${bpm}` }))
 const short = fakeSong(120, { id: 'short', title: '没有前奏尾奏', length: 60, tempo: [[0, 0], [120, 60]], parts: [{ at: 0, len: 120, kind: 'verse', energy: 0.5 }] })
 
@@ -79,6 +79,8 @@ it('上下来回倒、连按太多都算不顺手', () => {
   expect(comfortable([0, 0, 0], 4.5)).toBe(false)
   expect(comfortable([3, 3, 3, 3], 1)).toBe(false)
 })
+
+it('真歌单 14 首都在', () => expect(real.length).toBe(14))
 
 it('慢慢加速的歌，对照折线两头换算得回来', () => {
   const song = fakeSong(115, { tempo: [[0, 0], [100, 52], [200, 103], [324, 165]] })

@@ -1,7 +1,6 @@
 import type { Fx, Library, PlayOptions, Player, Song } from './types'
 import { makeFx } from './fx'
 import { makeSync } from './sync'
-import { toneOf } from './tone'
 
 /** 给声卡留一点准备时间，保证第一下准点 */
 const AHEAD = 0.06
@@ -17,7 +16,7 @@ export function makePlayer(library: Library): Player {
   const sync = makeSync()
   const volume = { music: 0.8, fx: 0.8 }
   let nodes: ReturnType<typeof wire> | undefined
-  let loaded: { id: string; buffer: AudioBuffer; tone: number } | undefined
+  let loaded: { song: Song; buffer: AudioBuffer } | undefined
   let request = 0 // 只有最后一次 play 算数
 
   let voice: Voice | undefined
@@ -45,7 +44,7 @@ export function makePlayer(library: Library): Player {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && playing && ctx.state !== 'running') void ctx.resume().catch(() => {})
     })
-    return { ctx, music, muffler, fxBus, fx: makeFx(ctx, fxBus, () => loaded?.tone ?? 0) }
+    return { ctx, music, muffler, fxBus, fx: makeFx(ctx, fxBus, () => loaded?.song ?? { tonic: 0, minor: false }) }
   }
   const audio = () => (nodes ??= wire())
 
@@ -107,13 +106,12 @@ export function makePlayer(library: Library): Player {
   }
 
   async function load(song: Song): Promise<AudioBuffer> {
-    if (loaded?.id !== song.id) {
+    if (loaded?.song.id !== song.id) {
       const bytes = await library.bytes(song)
       if (!bytes) throw new Error(`还没有《${song.title}》的音频`)
-      const buffer = await audio().ctx.decodeAudioData(bytes)
-      loaded = { id: song.id, buffer, tone: toneOf(buffer.getChannelData(0), buffer.sampleRate) }
+      loaded = { song, buffer: await audio().ctx.decodeAudioData(bytes) }
     }
-    return loaded!.buffer
+    return loaded.buffer
   }
 
   function halt(fade: number) {
@@ -159,7 +157,7 @@ export function makePlayer(library: Library): Player {
     resume(lead = 0) {
       if (!paused || !loaded) return
       // 倒数时按的暂停：音乐还没出来，接着从原来那里数
-      const at = Math.max(held, from)
+      const at = Math.max(held, loop ? Math.min(from, loop[0]) : from)
       start(loaded.buffer, at, Math.max(lead, at - held), CLICK)
     },
 

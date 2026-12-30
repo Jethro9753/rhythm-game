@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { offsetFrom } from '../src/core/calibrate'
 import { allBest, best, record } from '../src/core/records'
 import { loadSettings, saveSettings } from '../src/core/settings'
-import { toneOf } from '../src/core/tone'
+import { pitchOf } from '../src/core/fx'
 import type { Result } from '../src/core/types'
 
 const kept = new Map<string, string>()
@@ -69,13 +69,11 @@ describe('校准', () => {
   })
 })
 
-it.each([0, 3, 7.33, 10])('听得出歌的调：主音比 A 高 %f 个半音', (root) => {
-  const rate = 24000, x = new Float32Array(rate * 24)
-  const chords = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]
-  for (let i = 0; i < x.length; i++) {
-    const t = i / rate
-    for (const n of chords[Math.floor(t / 1.5) % 4]) x[i] += Math.sin(2 * Math.PI * 220 * 2 ** ((root + n) / 12) * t) / 4
+it('按键声落在歌的调上，一个比一个高', () => {
+  const names = (tonic: number, minor: boolean) => [0, 1, 2, 3, 4, 5].map((s) => Math.round(12 * Math.log2(pitchOf({ tonic, minor }, s) / 440) + 9) % 12)
+  expect(names(9, true)).toEqual([9, 0, 2, 4, 7, 9]) // A 小调：A C D E G A
+  expect(names(1, false)).toEqual([1, 3, 5, 8, 10, 1]) // 升 C 大调
+  for (let tonic = 0; tonic < 12; tonic++) for (let s = -8; s < 8; s++) {
+    expect(pitchOf({ tonic, minor: true }, s + 1)).toBeGreaterThan(pitchOf({ tonic, minor: true }, s))
   }
-  const off = Math.abs(toneOf(x, rate) - root)
-  expect(Math.min(off, 12 - off)).toBeLessThan(0.35)
 })

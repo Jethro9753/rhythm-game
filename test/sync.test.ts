@@ -20,13 +20,25 @@ it('读数抖 ±6 毫秒，换算出来平滑、准、不倒退', () => {
   }
 })
 
-it('偶尔一次离谱的读数不理会，一直这样才信', () => {
+it('声卡卡了一下，声音晚了 10 毫秒：一秒内跟上，中间不跳', () => {
+  const s = makeSync()
+  let last = 0
+  for (let p = 0; p < 3000; p += 16) {
+    s.see(p / 1000 + (p < 2000 ? 5 : 4.99), p)
+    const t = s.at(p)
+    if (p) expect(Math.abs(t - last - 0.016)).toBeLessThan(0.002)
+    last = t
+  }
+  expect(s.at(3000)).toBeCloseTo(7.99, 3)
+})
+
+it('偶尔一次离谱的读数不理会，一直这样才信，一秒内到位', () => {
   const s = makeSync()
   for (let p = 0; p < 1000; p += 16) s.see(p / 1000 + 5, p)
   s.see(9, 1000)
   expect(s.at(1000)).toBeCloseTo(6)
-  for (let p = 1016; p < 1300; p += 16) s.see(p / 1000 + 4.7, p) // 换成蓝牙耳机，晚了 300 毫秒
-  expect(s.at(1300)).toBeCloseTo(6)
+  for (let p = 1016; p < 2000; p += 16) s.see(p / 1000 + 4.7, p) // 换成蓝牙耳机，晚了 300 毫秒
+  expect(s.at(2000)).toBeCloseTo(6.7)
 })
 
 it('切到后台一分钟，回来第一次读数抖一下也不会跳', () => {

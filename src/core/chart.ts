@@ -14,6 +14,8 @@ const RANGE: Record<Level, Record<1 | 2, [number, number]>> = {
 }
 const FINALE: Record<Level, number> = { easy: 6, normal: 10, hard: 12 }
 
+const WAVE = [-0.25, 0, -0.1, 0.2]
+
 /** 隔这么多小节以上，换段落时才空一小节 */
 const REST_EVERY = 12
 
@@ -58,7 +60,7 @@ export function makeChart(song: Song, level: Level): Chart {
 
   // 最后一个大回合占尾奏前的两小节；没有尾奏就放在歌快完的地方
   const outro = song.parts.find((p) => p.kind === 'outro')
-  const lastBar = Math.floor((beatAt(song, song.length) - 4) / 4)
+  const lastBar = Math.floor((beatAt(song, song.length) - 2) / 4)
   const finale = Math.min(outro ? Math.floor(outro.at / 4) : lastBar, lastBar) - 2
   // 前奏长就跟着玩一会儿前奏，短就等它放完；最少空一小节半
   const intro = song.parts[0]?.kind === 'intro' ? (song.parts[0].at + song.parts[0].len) / 4 : 0
@@ -69,8 +71,8 @@ export function makeChart(song: Song, level: Level): Chart {
     const room = timeAt(song, hit) - timeAt(song, start)
     const progress = (bar - first) / Math.max(1, finale - first), { energy } = partAt(bar)
     const [lo, hi] = RANGE[level][bars]
-    // 段落越热闹、歌越往后，键越多；头几个回合从最少的开始
-    const push = Math.min(1, Math.max(0, energy * 0.5 + progress * 0.5 + (rand() - 0.5) * 0.25)) * Math.min(1, Math.max(0, i - 1) / 6)
+    // 段落越热闹、歌越往后，键越多；四个回合一组有松有紧；头几个回合从最少的开始
+    const push = Math.min(1, Math.max(0, energy * 0.5 + progress * 0.45 + WAVE[i % 4] + (rand() - 0.5) * 0.15)) * Math.min(1, Math.max(0, i - 1) / 6)
     const n = Math.max(1, Math.min(last ? FINALE[level] : Math.round(lo + push * (hi - lo)), Math.floor(MAX_RATE[level] * room)))
 
     const before = turns.at(-1)
@@ -86,8 +88,8 @@ export function makeChart(song: Song, level: Level): Chart {
     let bars: 1 | 2 = 2
     if (level === 'normal' && part.kind === 'chorus') bars = 1
     if (level === 'hard') {
-      // 头两个回合和安静的段落用 8 拍，其余六个里有一个 8 拍喘口气
-      const calm = turns.length < 2 || part.kind === 'intro' || part.kind === 'break'
+      // 头两个回合、前奏、安静的过门用 8 拍，其余六个里有一个 8 拍喘口气
+      const calm = turns.length < 2 || part.kind === 'intro' || (part.kind === 'break' && part.energy < 0.5)
       if (!(calm || turns.length % 6 === 5) || bar + 2 > finale || partAt(bar + 1) !== part) bars = 1
     }
     const blocked = bars === 2 && (bar + 2 > finale || (level === 'normal' && partAt(bar + 1).kind === 'chorus'))

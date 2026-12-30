@@ -1,11 +1,20 @@
 import type { Fx, Judge } from './types'
 
-/** 大调五声音阶，和流行歌怎么叠都不刺耳 */
-const SCALE = [0, 2, 4, 7, 9]
+/** 五声音阶，和流行歌怎么叠都不刺耳 */
+const MAJOR = [0, 2, 4, 7, 9], MINOR = [0, 3, 5, 7, 10]
 const A5 = 880
 
-/** 音效全部现场合成。tone() 给出歌的主音离 A 高几个半音，见 tone.ts */
-export function makeFx(ctx: BaseAudioContext, out: AudioNode, tone: () => number): Fx {
+/** 主音 0=C … 11=B，和 Song 里的一样 */
+export interface Tone { tonic: number; minor: boolean }
+
+/** 五声音阶里的第 step 个音是多少赫兹。0 是主音，5 是高八度的主音，可以是负数 */
+export function pitchOf({ tonic, minor }: Tone, step: number): number {
+  const above = (((tonic - 9) % 12) + 12) % 12, base = above > 6 ? above - 12 : above // 离 A 最近的那个主音
+  return A5 * 2 ** ((base + 12 * Math.floor(step / 5) + (minor ? MINOR : MAJOR)[((step % 5) + 5) % 5]) / 12)
+}
+
+/** 音效全部现场合成。tone() 给出正在放的歌是什么调 */
+export function makeFx(ctx: BaseAudioContext, out: AudioNode, tone: () => Tone): Fx {
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
   const n = noise.getChannelData(0)
   for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1
@@ -21,11 +30,9 @@ export function makeFx(ctx: BaseAudioContext, out: AudioNode, tone: () => number
   wet.gain.value = 0.5
   room.connect(wet).connect(out)
 
-  /** 音阶里的第 step 个音（可以是负数）；0 是主音 */
-  const pitch = (step: number) => {
-    const t = tone(), base = t > 6 ? t - 12 : t
-    return A5 * 2 ** ((base + 12 * Math.floor(step / 5) + SCALE[((step % 5) + 5) % 5]) / 12)
-  }
+  const pitch = (step: number) => pitchOf(tone(), step)
+  /** 主和弦的三个音，小调的三度在音阶里靠前一位 */
+  const triad = () => (tone().minor ? [0, 1, 3] : [0, 2, 3])
 
   /** 音量：一下子起来，再自然落下去 */
   function envelope(at: number, peak: number, fall: number, rise: number, tail: number): GainNode {
@@ -38,9 +45,9 @@ export function makeFx(ctx: BaseAudioContext, out: AudioNode, tone: () => number
     return g
   }
 
-  interface Tone { type?: OscillatorType; to?: number; bend?: number; peak: number; fall: number; rise?: number; tail?: number; delay?: number }
+  interface Note { type?: OscillatorType; to?: number; bend?: number; peak: number; fall: number; rise?: number; tail?: number; delay?: number }
   /** 一个音；给了 to 就在 bend 秒里滑到那个频率 */
-  function note(freq: number, o: Tone) {
+  function note(freq: number, o: Note) {
     const at = ctx.currentTime + (o.delay ?? 0), rise = o.rise ?? 0.002, osc = ctx.createOscillator()
     osc.type = o.type ?? 'sine'
     osc.frequency.setValueAtTime(freq, at)
@@ -77,14 +84,14 @@ export function makeFx(ctx: BaseAudioContext, out: AudioNode, tone: () => number
       kick(0.75, 0.26)
       burst('bandpass', 1900, { q: 0.7, peak: 0.42, fall: 0.11, tail: 0.25 })
       burst('highpass', 6500, { peak: 0.08 + 0.12 * up, fall: 0.12 + 0.2 * up, tail: 0.3 })
-      const chord = [0, 2, 3, 5, 7, 8].slice(0, 3 + Math.floor(up * 3))
+      const chord = [...triad(), ...triad().map((s) => s + 5)].slice(0, 3 + Math.floor(up * 3))
       chord.forEach((s, i) => pluck(pitch(s), 0.13 - i * 0.012, 0.35 + 0.25 * up, 0.35 + 0.25 * up, i * 0.012))
     },
     great(combo) {
       const up = Math.min(1, combo / 28)
       kick(0.65, 0.22)
       burst('bandpass', 1700, { q: 0.8, peak: 0.3, fall: 0.09, tail: 0.12 })
-      ;[0, 2, 3].forEach((s, i) => pluck(pitch(s), 0.09, 0.24 + 0.1 * up, 0.2, i * 0.012))
+      triad().forEach((s, i) => pluck(pitch(s), 0.09, 0.24 + 0.1 * up, 0.2, i * 0.012))
     },
     good() {
       kick(0.5, 0.18)
