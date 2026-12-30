@@ -95,6 +95,8 @@ export const FONT = {
   /** 粗黑招牌体 */
   fat: 'GFat, "PingFang SC", "Microsoft YaHei", sans-serif',
   hei: 'GHei, "PingFang SC", "Microsoft YaHei", sans-serif',
+  /** 数字 */
+  num: 'GNum, "Arial Narrow", sans-serif',
 }
 export type FontName = keyof typeof FONT
 /** 画布上要写的字都从这里过一遍：tools/fonts.py 靠它知道每种字体要打包哪些字 */

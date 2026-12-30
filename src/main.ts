@@ -30,7 +30,9 @@ if (new URLSearchParams(location.search).has('still')) {
       const { calls, triangles } = gl.renderer.info.render
       gl.over(keys.scene, keys.cam)
       const px = new Uint8Array(4), c = gl.renderer.getContext(); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px)
-      return { ms: Math.round(performance.now() - t), calls, triangles }
+      // 第二遍不含编译，用来比哪场更重
+      const t2 = performance.now(); stage.render(); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); const again = Math.round(performance.now() - t2); gl.over(keys.scene, keys.cam)
+      return { ms: Math.round(t2 - t), again, calls, triangles }
     },
   })
 } else {
