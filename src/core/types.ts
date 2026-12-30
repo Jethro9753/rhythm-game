@@ -21,6 +21,9 @@ export interface Song {
   length: number
   /** 给人看的速度 */
   bpm: number
+  /** 主音：0=C 1=升C … 11=B。音效落在这个调上 */
+  tonic: number
+  minor: boolean
   /** 拍与秒的对照折线 [拍, 秒]，按拍递增。匀速的歌两个点，变速的歌很多个点。第 0 拍一定是小节的第一拍 */
   tempo: [number, number][]
   parts: Part[]
