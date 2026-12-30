@@ -3,7 +3,9 @@ import { offsetFrom } from '../src/core/calibrate'
 import { allBest, best, record } from '../src/core/records'
 import { loadSettings, saveSettings } from '../src/core/settings'
 import { pitchOf } from '../src/core/fx'
-import type { Result } from '../src/core/types'
+import { makeLibrary } from '../src/core/library'
+import data from '../src/data/songs.json'
+import type { Result, Song } from '../src/core/types'
 
 const kept = new Map<string, string>()
 beforeEach(() => {
@@ -27,6 +29,17 @@ describe('设置', () => {
   it('浏览器不让存也不报错', () => {
     vi.stubGlobal('localStorage', undefined)
     expect(() => saveSettings(loadSettings())).not.toThrow()
+  })
+})
+
+describe('带歌的版本', () => {
+  it('夹在网页里的歌直接能用，没夹的还是没有', async () => {
+    const songs = data as unknown as Song[], [a, b] = songs
+    vi.stubGlobal('document', { querySelector: (q: string) => (q === `script[data-song="${a.id}"]` ? { textContent: `\n${btoa('AB\xff')}\n` } : null) })
+    const lib = makeLibrary(songs)
+    expect([...(await lib.have())]).toEqual([a.id])
+    expect([...new Uint8Array((await lib.bytes(a))!)]).toEqual([65, 66, 255])
+    expect(await lib.bytes(b)).toBeNull()
   })
 })
 

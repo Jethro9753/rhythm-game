@@ -28,6 +28,8 @@ npm run build    # 打成一个 dist/index.html，双击也能玩
 npm test
 ```
 
+想要一个打开就有歌的版本自己留着玩：歌放进 `music/`，打包以后运行 `node tools/pack.mjs 小克蹦迪.html`。
+
 `src/core` 管听歌、计时、出谱、判定，`src/stage` 管舞台、角色和 14 个场景，`src/hud` 是键帽，`src/ui` 是菜单。
 
 ## 歌单

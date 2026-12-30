@@ -38,7 +38,7 @@ export function makeLibrary(songs: Song[]): Library {
   return {
     async have() {
       const keys = new Set(await store.keys()), local = await nearby()
-      return new Set(songs.filter((s) => keys.has(keyOf(s)) || local.has(s.id)).map((s) => s.id))
+      return new Set(songs.filter((s) => keys.has(keyOf(s)) || local.has(s.id) || tucked(s)).map((s) => s.id))
     },
 
     async add(files, on) {
@@ -78,6 +78,8 @@ export function makeLibrary(songs: Song[]): Library {
     async bytes(song) {
       const kept = await store.get(keyOf(song))
       if (kept) return kept
+      const inside = tucked(song)?.textContent
+      if (inside) return single(song, unpack(inside))
       if (!(await nearby()).has(song.id)) return null
       const r = await fetch(musicUrl(song)).catch(() => null)
       return r?.ok ? single(song, await r.arrayBuffer()) : null
@@ -85,6 +87,14 @@ export function makeLibrary(songs: Song[]): Library {
 
     clear: () => store.clear(),
   }
+}
+
+/** 带歌的版本（tools/pack.mjs 打的）把每首歌夹在网页末尾 */
+const tucked = (song: Song) => globalThis.document?.querySelector(`script[data-song="${song.id}"]`) ?? null
+function unpack(text: string): ArrayBuffer {
+  const s = atob(text.trim()), out = new Uint8Array(s.length)
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i)
+  return out.buffer
 }
 
 const musicUrl = (song: Song) => `music/${encodeURIComponent(song.file)}`
