@@ -126,12 +126,13 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=mat2(1.6,1.2
 /** 释放一整棵子树里自己建的几何和材质 */
 export function free(root: THREE.Object3D) {
   root.traverse(o => {
-    const m = o as THREE.Mesh
+    const m = o as THREE.Mesh & { isReflector?: boolean; dispose?: () => void }
+    if (m.isReflector) m.dispose?.()
     if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose()
     for (const q of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) {
       for (const v of Object.values(q)) if (v instanceof THREE.Texture && !v.userData.keep) v.dispose()
       const u = (q as THREE.ShaderMaterial).uniforms
-      if (u) for (const v of Object.values(u)) if (v?.value instanceof THREE.CanvasTexture && !v.value.userData.keep) v.value.dispose()
+      if (u) for (const v of Object.values(u)) if (v?.value instanceof THREE.Texture && !v.value.userData.keep) v.value.dispose()
       q.dispose()
     }
     if (o instanceof THREE.InstancedMesh) o.dispose()

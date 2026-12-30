@@ -29,6 +29,7 @@ try {
     for (let i = 0; i < 200 && !(await ev('!!(window.__still||window.__app)')); i++) await zz(100)
     for (const s of j.do) {
       if (s.still) { const v = await ev(`__still(${JSON.stringify(s.still)})`); console.log(at(), JSON.stringify(s.still), JSON.stringify(v)) }
+      if (s.film) for (let i = 0; i < s.film.n; i++) { await ev(`__next(${s.film.dt})`); const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }, S); fs.writeFileSync(path.join(out, `${s.film.name}-${String(i).padStart(2, '0')}.jpg`), Buffer.from(r.data, 'base64')) }
       if (s.wait) await zz(s.wait)
       if (s.eval) { const v = await ev(s.eval); if (s.print) console.log(s.print, JSON.stringify(v)) }
       if (s.key) for (const t of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: s.key === 'Space' ? ' ' : KEY[s.key] > 36 && KEY[s.key] < 41 ? 'Arrow' + s.key : s.key, code: KEY[s.key] > 36 && KEY[s.key] < 41 ? 'Arrow' + s.key : s.key, windowsVirtualKeyCode: KEY[s.key] }, S)
