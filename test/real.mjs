@@ -1,12 +1,12 @@
 // 用真录音在无头 Chrome 里过一遍：波形、存储、计时、音效。只在本机跑，不进 vitest。
-// 用法：node test/real.mjs <整段录音.mp4> <music 目录>
+// 用法：node test/real.mjs <整段录音.mp4> <music 目录> [timing]，加 timing 只查计时和音效
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createServer } from 'vite'
 
-const [recording, music] = process.argv.slice(2)
+const [recording, music, only] = process.argv.slice(2)
 const root = path.resolve(import.meta.dirname, '..')
 const asked = [] // 网页来要过哪些 music/ 文件
 const sendFile = (res, file) => {
@@ -63,6 +63,7 @@ try {
   const songs = fs.existsSync(dataFile) ? JSON.parse(fs.readFileSync(dataFile, 'utf8')) : null
   console.log(songs ? '用 songs.json 里的切点' : '还没有 songs.json，切点从音频内容里找')
 
+  if (only !== 'timing') {
   // —— 正式网址：拖一次整段录音 ——
   await open(`http://game.test:${port}/blank`)
   const found = await run(async (files, songs) => {
@@ -149,6 +150,7 @@ try {
     return [(await lib.have()).size, (await lib.bytes(songs[8]))?.byteLength > 1e6]
   }, found.songs)
   check(near[0] === 14 && near[1], '本机开发不用拖', near)
+  } else await open(`http://127.0.0.1:${port}/blank`)
 
   // —— 计时：放一首每半秒「哒」一下的假歌，录下真正送出去的声音，和 time() 对 ——
   const sync = await run(async () => {
@@ -218,15 +220,18 @@ try {
     let lo = 99, hi = 0
     for (let i = 0; i < 330; i++) { await frame(); const t = player.time(); if (i > 30) { lo = Math.min(lo, t); hi = Math.max(hi, t) } }
     report.loop = [+lo.toFixed(2), +hi.toFixed(2)]
-    // 在循环的后半截暂停、继续，等它绕回前半截再来一次，位置都不能跳
+    // 在循环的后半截暂停、继续，等它绕回前半截再来一次：位置不跳，声音马上接上（下一声「哒」按时响）
     report.loopJump = 0
+    report.loopSound = []
     for (const where of [4.5, 3.3]) {
       while (Math.abs(player.time() - where) > 0.05) await frame()
       player.pause()
       const was = player.time()
+      clicks.length = 0
       player.resume()
       report.loopJump = Math.max(report.loopJump, Math.abs(player.time() - was))
-      await wait(200)
+      await wait(600)
+      report.loopSound.push(clicks.length > 0)
     }
     player.muffle(1); await wait(100); player.muffle(0)
     for (const j of ['perfect', 'great', 'good', 'bad', 'miss']) player.fx.hit(j, 10)
@@ -240,7 +245,7 @@ try {
   check(sync.back === 0 && sync.rough < 2, '时间平滑、不倒退', { back: sync.back, rough: sync.rough })
   check(['playing', 'resumed', 'jammed', 'awake'].every((k) => Math.abs(sync[k].mid) < 3), '听到的和算出的（毫秒）', sync)
   check(sync.pauseHeld && Math.abs(sync.suspendHeld) < 30 && sync.lastWins && sync.stopped, '暂停、停止、连点')
-  check(sync.lead < -0.9 && sync.resumeFrom < -0.7 && sync.loop[0] >= 3 && sync.loop[1] <= 5 && sync.loopJump < 0.1, '倒数和循环', sync.loopJump)
+  check(sync.lead < -0.9 && sync.resumeFrom < -0.7 && sync.loop[0] >= 3 && sync.loop[1] <= 5 && sync.loopJump < 0.1 && sync.loopSound.every(Boolean), '倒数和循环', [sync.loopJump, sync.loopSound])
 
   // —— 音效：离线算出来，量音量和亮度 ——
   const fx = await run(async () => {
