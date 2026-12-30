@@ -36,7 +36,7 @@ export class S10 extends Set {
     grade: { exposure: 0.98, contrast: 1.05, sat: 1.02, bloom: 0.12, vignette: 0.2, grain: 0.035, focus: 6.6, range: 5, blur: 0.35 },
     cam: { el: 0.085, dist: 7.3, y: 1.1, fov: 32 },
     crew: ['#25242a', '#3a383d', '#1c1b20', '#4b484b'],
-    combo: { color: '#1d1b1f', hot: '#c8291f', at: [-0.55, 1.75, -2.2], size: 0.155 },
+    combo: { color: '#1d1b1f', hot: '#c8291f', at: [-0.55, 1.75, -2.2], size: 0.155, shade: 0 },
     ring: '#ff8f6a',
     moves: { easy: ['fist', 'kick', 'groove', 'step', 'twist'], hot: ['fist', 'spin', 'kick', 'copter', 'mill', 'head', 'drunk', 'jack'] },
   }

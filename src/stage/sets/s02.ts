@@ -65,7 +65,7 @@ export class S02 extends Set {
     grade: { exposure: 1.04, contrast: 1.12, sat: 1.0, hi: '#fff8ea', bloom: 0.5, focus: 6.8, range: 3.4, blur: 0.6, vignette: 0.5 },
     cam: { el: 0.17, dist: 7.4, y: 1.08, fov: 32 },
     crew: ['#c8371f', '#2a211c', '#e3b04a', '#7a4a2a'],
-    combo: { color: '#e9a93a', hot: '#ff5a2a', at: [0, 1.72, -3.2], size: 0.165 },
+    combo: { color: '#f2b64a', hot: '#fff0c0', edge: '#7d160a', at: [0, 1.72, -3.2], size: 0.165 },
     ring: '#ffb03a',
     moves: { easy: ['bow', 'wave', 'groove', 'step', 'fist', 'clap'], hot: ['spin', 'flower', 'copter', 'pump', 'fist', 'jack', 'lock', 'head'] },
   }

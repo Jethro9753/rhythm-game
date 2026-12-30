@@ -11,6 +11,9 @@ export const SUN = {
   uFog: { value: new THREE.Color(0, 0, 0) },
   uFogAt: { value: new THREE.Vector2(10, 40) },
   uTime: { value: 0 },
+  /** 连击数字在画面上占的那块：中心、半宽半高（都是 -1..1 的屏幕坐标），和它离镜头多远。撒出来的东西飞到这块就算在它后面 */
+  uBoard: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uBoardAt: { value: 8 },
 }
 export const LIT_HEAD = /* glsl */ `uniform vec3 uKey,uDir,uTop,uLow,uFog;uniform vec2 uFogAt;uniform float uTime;
 vec3 lit(vec3 c,vec3 n){float d=dot(n,uDir);return c*(uKey*max(d*.75+.25,0.)+mix(uLow,uTop,n.y*.5+.5));}
@@ -55,7 +58,7 @@ export class Spray extends THREE.Mesh {
     a[2].array.fill(-1e4)
     const m = new THREE.ShaderMaterial({
       uniforms: { ...SUN, color: { value: col(color) }, map: { value: o.map ?? null }, k: { value: new THREE.Vector4(o.gravity ?? 6, o.drag ?? 0.6, o.spin ?? 6, o.floor ?? -1e3) }, e: { value: new THREE.Vector2(o.glow ?? 0, o.flutter ?? 0) }, shine: { value: o.shine ?? 0 } },
-      vertexShader: LIT_HEAD + ROT + /* glsl */ `attribute vec3 aPos,aVel,aCol;attribute vec4 aT;uniform vec4 k;uniform vec2 e;varying vec3 vn_,vc,vw;varying vec2 vu;varying float vz,va;
+      vertexShader: LIT_HEAD + ROT + /* glsl */ `attribute vec3 aPos,aVel,aCol;attribute vec4 aT;uniform vec4 k,uBoard;uniform float uBoardAt;uniform vec2 e;varying vec3 vn_,vc,vw;varying vec2 vu;varying float vz,va;
 void main(){float t=uTime-aT.x,l=t/aT.y;vu=uv;vc=aCol;va=1.;
  if(t<0.||l>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  float d=max(k.y,.001);vec3 p=aPos+aVel*(1.-exp(-d*t))/d;p.y-=.5*k.x*t*t/(1.+d*t*.6);
@@ -63,7 +66,8 @@ void main(){float t=uTime-aT.x,l=t/aT.y;vu=uv;vc=aCol;va=1.;
  float still=step(k.w,p.y);p.y=max(p.y,k.w);
  vec3 ax=normalize(vec3(sin(aT.w*91.),cos(aT.w*57.),sin(aT.w*23.+1.)));mat3 r=rotA(ax,aT.w*6.28+k.z*(.4+fract(aT.w*7.))*min(t,still>.5?t:1.));
  float s=aT.z*smoothstep(0.,.06,l)*(1.-smoothstep(.78,1.,l));
- vw=p+r*(position*s);vec4 q=viewMatrix*vec4(vw,1.);vz=-q.z;vn_=r*normal;gl_Position=projectionMatrix*q;}`,
+ vw=p+r*(position*s);vec4 q=viewMatrix*vec4(vw,1.);vz=-q.z;vn_=r*normal;gl_Position=projectionMatrix*q;
+ vec4 o=projectionMatrix*viewMatrix*vec4(p,1.);vec2 w=abs(o.xy/o.w-uBoard.xy);if(w.x<uBoard.z&&w.y<uBoard.w){vec4 b=projectionMatrix*vec4(0.,0.,-max(-q.z,uBoardAt),1.);gl_Position.z=b.z/b.w*gl_Position.w;}}`,
       fragmentShader: LIT_HEAD + /* glsl */ `uniform vec3 color;uniform vec2 e;uniform float shine;varying vec3 vn_,vc,vw;varying vec2 vu;varying float vz,va;${o.map ? 'uniform sampler2D map;' : ''}
 void main(){vec3 c=color*vc;${o.map ? 'vec4 q=texture2D(map,vu);if(q.a<.4)discard;c*=q.rgb;' : ''}vec3 n=normalize(vn_);if(!gl_FrontFacing)n=-n;
  vec3 r=lit(c,n)+c*e.x;if(shine>0.){vec3 V=normalize(cameraPosition-vw),R=reflect(-V,n);float up=R.y*.5+.5;r=mix(r,c*(mix(uLow,uTop,up)*1.6+uKey*.25),.6*shine)+uKey*mix(vec3(1.),c,.5)*(pow(max(dot(R,uDir),0.),26.)*2.6+smoothstep(.15,.5,R.y)*smoothstep(.95,.6,R.y)*.35)*shine;}gl_FragColor=vec4(foggy(r,vz),1.);}`,

@@ -39,7 +39,7 @@ export class S14 extends Set {
     grade: { exposure: 0.96, contrast: 1.09, sat: 1.08, lo: '#fff6f0', hi: '#fffaf0', bloom: 0.42, focus: 7, range: 5, blur: 0.36, vignette: 0.28 },
     cam: { el: 0.12, dist: 7.5, y: 1.1, fov: 33 },
     crew: ['#fff3dc', '#f2a7a0', '#8cc48a', '#f3cf6a'],
-    combo: { color: '#fffdf4', hot: '#e8432c', at: [0, 1.72, -2.3], size: 0.15 },
+    combo: { color: '#fffdf4', hot: '#e8432c', at: [0, 1.72, -2.3], size: 0.15, shade: 0 },
     ring: '#fff0b8',
     moves: { easy: ['wave', 'groove', 'clap', 'shake', 'step', 'twist'], hot: ['flower', 'spin', 'jack', 'pump', 'copter', 'run'] },
   }

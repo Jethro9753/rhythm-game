@@ -28,8 +28,8 @@ export interface Look {
   cam?: { az?: number; el?: number; dist?: number; y?: number; fov?: number }
   /** 伴舞穿什么色 */
   crew?: Hex[]
-  /** 连击大字：颜色、放哪、每格多大 */
-  combo?: { color: Hex; hot?: Hex; at?: V3; size?: number }
+  /** 连击大字：刚开始的颜色、连高了的颜色、描边、放哪、每格多大、背后压多暗（亮堂的场子给 0） */
+  combo?: { color: Hex; hot?: Hex; edge?: Hex; at?: V3; size?: number; shade?: number }
   /** 地面光环 */
   ring?: Hex
   /** 键帽：底色、箭头色、下面压多暗（0..1）。亮堂的场子用深色键帽更清楚 */

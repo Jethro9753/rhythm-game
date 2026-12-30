@@ -43,7 +43,7 @@ export class S04 extends Set {
     grade: { exposure: 1.0, contrast: 1.06, sat: 1.0, bloom: 0.42, vignette: 0.32, focus: 6.8, range: 4.2, blur: 0.5 },
     cam: { el: 0.075, dist: 7.4, y: 1.14, fov: 32 },
     crew: ['#2c62a8', '#f3eee2', '#e8b23c', '#4a7a5a'],
-    combo: { color: '#d23a2c', hot: '#a8142a', at: [0, 1.78, -2.5], size: 0.155 },
+    combo: { color: '#fff6e2', hot: '#ffd52e', edge: '#6b0f16', at: [0, 1.78, -2.5], size: 0.155, shade: 0 },
     ring: '#ffd08a',
     keys: { dim: 0.75 },
     moves: { easy: ['wave', 'step', 'groove', 'twist', 'march', 'kick'], hot: ['run', 'spin', 'copter', 'jack', 'slide', 'flower', 'pump', 'mill'] },

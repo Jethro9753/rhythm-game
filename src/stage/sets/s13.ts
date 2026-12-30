@@ -41,7 +41,7 @@ export class S13 extends Set {
     grade: { exposure: 1.02, contrast: 1.1, sat: 1.0, lo: '#fff2f0', bloom: 0.42, focus: 6.8, range: 3.6, blur: 0.6 },
     cam: { el: 0.12, dist: 7.3, y: 1.12, fov: 32 },
     crew: ['#1f6b4a', '#e9d8bf', '#b3182f', '#d9a441'],
-    combo: { color: '#8f1026', hot: '#fff0c8', at: [0, 1.62, -2.72], size: 0.15 },
+    combo: { color: '#8f1026', hot: '#c20f2c', edge: '#fff0cc', at: [0, 1.62, -2.72], size: 0.15, shade: 0 },
     ring: '#ffcf7a',
     moves: { easy: ['yangko', 'step', 'wave', 'groove', 'twist', 'clap'], hot: ['yangko', 'flower', 'spin', 'pump', 'jack', 'copter', 'shake', 'slide'] },
   }

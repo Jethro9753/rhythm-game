@@ -23,7 +23,7 @@ export class S09 extends Set {
     grade: { exposure: 1.08, contrast: 1.08, sat: 1.0, lo: '#eef6ff', hi: '#fff6ea', bloom: 0.5, focus: 6.3, range: 3.2, blur: 0.7 },
     cam: { el: 0.07, dist: 7.4, y: 1.12, fov: 32 },
     crew: ['#2b2630', '#e8dccb', '#b7673a', '#5b6670'],
-    combo: { color: '#f6ead0', hot: '#ff9a3c', at: [0, 1.75, -2.1], size: 0.15 },
+    combo: { color: '#f6ead0', hot: '#ffb52e', at: [0, 1.75, -2.1], size: 0.15 },
     ring: '#ffb469',
     moves: { easy: ['paw', 'groove', 'step', 'twist', 'clap', 'shake'], hot: ['paw', 'spin', 'flower', 'jack', 'head', 'slide', 'pump'] },
   }

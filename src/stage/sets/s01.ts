@@ -24,7 +24,7 @@ export class S01 extends Set {
     grade: { exposure: 1.08, contrast: 1.08, sat: 1.0, lo: '#f3f2ff', hi: '#fff7ea', bloom: 0.5, focus: 6.6, range: 3.4, blur: 0.55, vignette: 0.58 },
     cam: { el: 0.1, dist: 7.3, y: 1.12, fov: 32 },
     crew: ['#2f4a66', '#5d6a45', '#8a2f2a', '#8c8577'],
-    combo: { color: '#1b6a49', hot: '#c9271c', at: [0, 1.42, -3.1], size: 0.16 },
+    combo: { color: '#1b6a49', hot: '#c9271c', at: [0, 1.42, -3.1], size: 0.16, shade: 0 },
     ring: '#ffb469',
     moves: { easy: ['drunk', 'groove', 'wave', 'step', 'squat', 'twist'], hot: ['drunk', 'spin', 'yangko', 'head', 'mill', 'flower', 'jack', 'slide'] },
   }

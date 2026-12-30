@@ -23,6 +23,7 @@ if (new URLSearchParams(location.search).has('still')) {
   gl.resize(innerWidth, innerHeight, devicePixelRatio); stage.resize(innerWidth, innerHeight); keys.resize(innerWidth, innerHeight)
   let game: Awaited<ReturnType<typeof still>>, at = 0
   Object.assign(window, {
+    __stage: stage,
     /** 接着上一张往后走 dt 秒再画一张，连拍看动作 */
     __next: (dt: number) => { for (let q = 0; q < dt - 1e-6; q += dt / 4) { at += dt / 4; game.tick(at); keys.tick(stage.tick(at, dt / 4, game).beat, dt / 4, game.song, game) } stage.render(); gl.over(keys.scene, keys.cam) },
     __still: async (o: Parameters<typeof still>[3]) => {

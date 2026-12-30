@@ -37,7 +37,7 @@ export class S08 extends Set {
     grade: { exposure: 0.98, contrast: 1.1, sat: 1.08, lo: '#f0f6ff', hi: '#fff6e6', bloom: 0.42, focus: 7, range: 5, blur: 0.4, vignette: 0.34 },
     cam: { el: 0.075, dist: 7.5, y: 1.14, fov: 33 },
     crew: ['#c8342c', '#f0e6d2', '#3f8f6a', '#e8a9a0'],
-    combo: { color: '#fffaf0', hot: '#ff4a34', at: [0, 1.75, -2.2], size: 0.15 },
+    combo: { color: '#fffaf0', hot: '#ee2a18', at: [0, 1.75, -2.2], size: 0.15, shade: 0 },
     ring: '#ffd877',
     moves: { easy: ['groove', 'step', 'wave', 'clap', 'twist', 'march'], hot: ['flower', 'jack', 'spin', 'pump', 'run', 'copter'] },
   }

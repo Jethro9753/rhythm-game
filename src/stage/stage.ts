@@ -86,8 +86,7 @@ export class Stage {
     this.set.build()
     this.outfit = dress(this.robot, song.n)
     this.crew = new Crew(8, L.crew ?? ['#e9e2d4', '#8fb7a6', '#e8b25a', '#c9604a'], this.outfit.crewHat)
-    this.combo = new Combo(L.combo?.color ?? '#f4ecdc', L.combo?.hot ?? '#ffb03a', L.combo?.size ?? 0.17)
-    this.combo.root.position.set(...(L.combo?.at ?? [0, 1.55, -1.5]))
+    this.combo = new Combo(L.combo?.color ?? '#f4ecdc', L.combo?.hot ?? '#ffb03a', L.combo?.size, L.combo?.edge, L.combo?.at, L.combo?.shade)
     this.scene.add(this.set.root, this.crew.root, this.combo.root)
     this.fever = 0; this.tilt = 0; this.next = null; this.view = { ...HOME }; this.aim = { ...HOME }
     this.robot.dance('groove', 0); this.robot.heat = 0; this.robot.look('open')
@@ -199,13 +198,14 @@ export class Stage {
     this.crew.want = this.set.root.userData.crew ?? (this.fever > 0 || !this.play ? Math.round(this.fever * 2) : 0)
     this.crew.update(k.beat, dt)
     this.rings.update(dt)
-    this.combo.update(dt, k.kick)
+    this.combo.update(dt, k.kick, k.beat)
     this.set.tickDrifts(dt)
     this.set.update(k)
     this.spot.intensity = 0.7 + k.hit * 2.2 + this.fever * 0.25
     const u = (this.sky.material as THREE.ShaderMaterial).uniforms
     u.uBeat.value = k.beat; u.uFever.value = k.fever; u.uHit.value = k.hit; u.uEnergy.value = k.energy
     this.camera(k, dt)
+    this.combo.place(this.cam)
     this.gl.punch = damp(this.gl.punch, 0, 7, dt); this.gl.flash = damp(this.gl.flash, 0, 9, dt)
     return k
   }
