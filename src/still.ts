@@ -14,7 +14,7 @@ export async function still(stage: Stage, hud: Keys, songs: Song[], o: { song: n
   SUN.uTime.value = 0
   stage.load(s)
   stage.play = o.play === false ? 0 : 1
-  hud.reset(); hud.theme(stage.set.look.ring ?? stage.set.look.key[0]); hud.visible = !!stage.play
+  hud.reset(); hud.theme(stage.set.look.ring ?? stage.set.look.key[0], stage.set.look.keys); hud.visible = !!stage.play
   const game = makeGame(s, makeChart(s, o.level ?? 'normal'), { auto: true })
   const off = game.on(e => { stage.on(e); hud.on(e, s) })
   const dt = 1 / 30

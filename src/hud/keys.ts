@@ -38,7 +38,7 @@ function arrowGeo() {
 }
 
 interface Key { on: boolean; dir: number; flip: boolean; x: number; y: number; z: number; s: number; press: number; born: number; dead: number; vx: number; vy: number; vz: number; spin: number; roll: number; shake: number; tone: THREE.Color; glyph: THREE.Color; done: boolean; miss: boolean }
-const MAX = 40, IVORY = col('#f3eee2'), INK = col('#26221f'), WHITE = col('#ffffff'), RED = col('#d23a2c'), GREY = col('#7b756c')
+const MAX = 40, IVORY = col('#f3eee2'), INK = col('#26221f'), PALE = col('#57504a'), WHITE = col('#ffffff'), RED = col('#d23a2c'), GREY = col('#7b756c')
 /** 屏幕高度算 10 个单位 */
 const VIEW = 10
 const BAR = 8.8, TARGET = 0.8
@@ -61,6 +61,8 @@ export class Keys {
   private hitAt = 9
   private show = 0
   private scaleK = 1
+  private dim = 1
+  private label!: THREE.MeshBasicMaterial
   visible = false
 
   constructor(gl: Gl) {
@@ -114,13 +116,18 @@ void main(){
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(BAR, 0.5), this.track)
     strip.rotation.x = -Math.PI / 2; strip.position.y = 0.405; strip.renderOrder = 2
     this.bar.add(strip)
-    const label = paint(256, 96, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#57504a'; g.font = fontAt('hei', 52); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ink('hei', '空 格'), w / 2, h / 2) })
-    const lm = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.3225), new THREE.MeshBasicMaterial({ map: label, transparent: true, depthWrite: false })); lm.rotation.x = -0.25; lm.position.set(0, 0.17, 0.5); lm.renderOrder = 3; this.bar.add(lm)
+    const label = paint(256, 96, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = fontAt('hei', 52); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ink('hei', '空 格'), w / 2, h / 2) })
+    this.label = new THREE.MeshBasicMaterial({ map: label, color: PALE, transparent: true, depthWrite: false })
+    const lm = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.3225), this.label); lm.rotation.x = -0.25; lm.position.set(0, 0.17, 0.5); lm.renderOrder = 3; this.bar.add(lm)
     this.board.add(this.bar)
     this.bar.position.set(0, 0, 1.0)
   }
 
-  theme(c: Hex) { this.accent.set(c) }
+  /** 强调色，外加键帽的底色和箭头色 */
+  theme(c: Hex, k: { base?: Hex; ink?: Hex; dim?: number } = {}) {
+    this.accent.set(c); IVORY.set(k.base ?? '#f3eee2'); INK.set(k.ink ?? '#26221f'); this.dim = k.dim ?? 1
+    PALE.copy(INK).lerp(IVORY, 0.25); this.label.color.copy(PALE)
+  }
   resize(w: number, h: number) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.scaleK = Math.min(1, (w / h) / 1.45) }
   reset() { for (const k of this.keys) { k.on = false; k.s = 0; k.dead = -1 } this.live = []; this.turn = null; this.show = 0; this.hitAt = 9; this.track.uniforms.froze.value.set(-1, 0) }
 
@@ -209,7 +216,7 @@ void main(){
     this.caps.flush(); this.glyphs.flush()
     const v = this.show, S = this.scaleK
     this.board.position.set(0, -2.78 - (1 - v) * 4, 0); this.board.scale.setScalar(S)
-    ;((this.scene.getObjectByName('dim') as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.a.value = v
+    ;((this.scene.getObjectByName('dim') as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.a.value = v * this.dim
     this.scene.visible = v > 0.01
   }
 }

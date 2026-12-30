@@ -253,3 +253,17 @@ export function wet(w: number, d: number, o: { tint?: Hex; power?: number; rippl
   r.renderOrder = 1
   return r
 }
+
+/** 不动的东西先画进贴图，省得每帧重算。frag 里用 u（0..1）和 NOISE，写 gl_FragColor */
+export function bake(r: THREE.WebGLRenderer, w: number, h: number, frag: string, o: { repeat?: boolean; uniforms?: Record<string, THREE.IUniform> } = {}) {
+  const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8 })
+  if (o.repeat) t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping
+  const m = new THREE.ShaderMaterial({ uniforms: o.uniforms ?? {}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: NOISE + 'varying vec2 u;' + frag, depthTest: false, depthWrite: false, blending: THREE.NoBlending })
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), old = r.getRenderTarget()
+  q.frustumCulled = false; s.add(q); r.setRenderTarget(t); r.clear(); r.render(s, new THREE.Camera()); r.setRenderTarget(old)
+  m.dispose(); q.geometry.dispose()
+  return t.texture
+}
+/** 首尾相接的噪声贴图：r、g 两种粗细，纸纹、石纹都能用 */
+export const grain = (r: THREE.WebGLRenderer, w = 512) => bake(r, w, w, `float t(vec2 p,float n){vec2 f=fract(p),b=smoothstep(0.,1.,f);vec2 q=p*n;float a=fbm(q),c=fbm(q-vec2(n,0.)),d=fbm(q-vec2(0.,n)),e=fbm(q-vec2(n));return mix(mix(a,c,b.x),mix(d,e,b.x),b.y);}
+void main(){gl_FragColor=vec4(t(u,12.),t(u*1.,40.),t(u+.37,5.),1.);}`, { repeat: true })

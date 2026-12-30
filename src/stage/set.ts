@@ -32,6 +32,8 @@ export interface Look {
   combo?: { color: Hex; hot?: Hex; at?: V3; size?: number }
   /** 地面光环 */
   ring?: Hex
+  /** 键帽：底色、箭头色、下面压多暗（0..1）。亮堂的场子用深色键帽更清楚 */
+  keys?: { base?: Hex; ink?: Hex; dim?: number }
   /** 平时跳这些、连击高了跳那些 */
   moves?: { easy?: MoveName[]; hot?: MoveName[] }
 }

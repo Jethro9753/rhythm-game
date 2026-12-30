@@ -83,7 +83,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
       if (i !== cur) return
       stage.load(songs[i]); shown = i
       const c = stage.set.look.ring ?? stage.set.look.key[0]
-      document.documentElement.style.setProperty('--a', `#${col(c).getHexString()}`); keys.theme(c)
+      document.documentElement.style.setProperty('--a', `#${col(c).getHexString()}`); keys.theme(c, stage.set.look.keys)
     }
     virt = chorus(songs[i])[0]
     requestAnimationFrame(() => requestAnimationFrame(() => veil.classList.add('off')))

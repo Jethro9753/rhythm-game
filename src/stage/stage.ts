@@ -59,6 +59,8 @@ export class Stage {
   /** 菜单里人站哪边：-1 左，0 中，1 右 */
   side = 0
   private sway = 0
+  /** 布景想让整个画面歪一点（弧度），比如喝多了 */
+  tilt = 0
   calm = false
   private looked = 0
 
@@ -85,7 +87,7 @@ export class Stage {
     this.combo = new Combo(L.combo?.color ?? '#f4ecdc', L.combo?.hot ?? '#ffb03a', L.combo?.size ?? 0.17)
     this.combo.root.position.set(...(L.combo?.at ?? [0, 1.55, -1.5]))
     this.scene.add(this.set.root, this.crew.root, this.combo.root)
-    this.fever = 0; this.next = null; this.view = { ...HOME }; this.aim = { ...HOME }
+    this.fever = 0; this.tilt = 0; this.next = null; this.view = { ...HOME }; this.aim = { ...HOME }
     this.robot.dance('groove', 0); this.robot.heat = 0; this.robot.look('open')
     this.combo.set(0, 0)
   }
@@ -231,7 +233,7 @@ export class Stage {
     this.shake = damp(this.shake, 0, 6, dt)
     const s = this.shake * 0.16, t = k.now * 47
     this.cam.position.set(Math.sin(az) * Math.cos(el) * d + Math.sin(t) * s, y + Math.sin(el) * d + Math.sin(t * 1.3 + 1) * s, Math.cos(az) * Math.cos(el) * d)
-    this.cam.up.set(Math.sin(v.roll + Math.sin(t * 0.9) * s * 0.2), 1, 0)
+    this.cam.up.set(Math.sin(v.roll + this.tilt + Math.sin(t * 0.9) * s * 0.2), 1, 0)
     this.cam.lookAt(0, y, 0)
     this.cam.fov = (c.fov ?? 30) + v.fov + (this.cam.aspect < 1.5 ? (1.5 - this.cam.aspect) * 18 : 0)
     this.lift = damp(this.lift, this.play ? 0.115 : 0.02, 4, dt)
