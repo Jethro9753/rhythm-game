@@ -1,0 +1,6 @@
+# 歌曲有版权，不放进公开仓库
+music/
+
+node_modules/
+dist/
+.DS_Store
