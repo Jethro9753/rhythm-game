@@ -71,8 +71,8 @@ export class Keys {
     const r = new THREE.DirectionalLight('#cfe4ff', 0.8); r.position.set(7, 3, -4); this.scene.add(r)
     this.cam.position.z = VIEW / 2 / Math.tan((9 * Math.PI) / 180)
     // 底下压一层暗，亮背景上也看得清
-    const dim = new THREE.Mesh(new THREE.PlaneGeometry(60, 5.4), new THREE.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'varying float y;void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float y;uniform float a;void main(){float k=1.-y;gl_FragColor=vec4(.02,.018,.02,a*k*k*(3.-2.*k)*.72);}', transparent: true, depthWrite: false }))
-    dim.position.set(0, -VIEW / 2 + 2.7, -3); dim.name = 'dim'; this.scene.add(dim)
+    const dim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: 'varying float y;void main(){y=uv.y;gl_Position=vec4(position.xy,.999,1.);}', fragmentShader: 'varying float y;uniform float a;void main(){float k=clamp(1.-y/.5,0.,1.);gl_FragColor=vec4(.02,.018,.02,a*k*k*(3.-2.*k)*.74);}', transparent: true, depthWrite: false, depthTest: false }))
+    dim.name = 'dim'; dim.renderOrder = -1; dim.frustumCulled = false; this.scene.add(dim)
     this.scene.add(this.board)
     this.board.rotation.x = (60 * Math.PI) / 180
     const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.52, clearcoat: 0.18, clearcoatRoughness: 0.5 })
@@ -115,9 +115,9 @@ void main(){
     strip.rotation.x = -Math.PI / 2; strip.position.y = 0.405; strip.renderOrder = 2
     this.bar.add(strip)
     const label = paint(256, 96, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#57504a'; g.font = fontAt('hei', 52); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ink('hei', '空 格'), w / 2, h / 2) })
-    const lm = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.2325), new THREE.MeshBasicMaterial({ map: label, transparent: true, depthWrite: false })); lm.rotation.x = -0.55; lm.position.set(0, 0.2, 0.52); lm.renderOrder = 3; this.bar.add(lm)
+    const lm = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.3225), new THREE.MeshBasicMaterial({ map: label, transparent: true, depthWrite: false })); lm.rotation.x = -0.25; lm.position.set(0, 0.17, 0.5); lm.renderOrder = 3; this.bar.add(lm)
     this.board.add(this.bar)
-    this.bar.position.set(0, 0, 0.9)
+    this.bar.position.set(0, 0, 1.0)
   }
 
   theme(c: Hex) { this.accent.set(c) }
@@ -126,10 +126,10 @@ void main(){
 
   private lay(t: Turn) {
     this.turn = t; this.live = []
-    const n = t.keys.length, pitch = Math.min(1.1, 10.8 / n), free = [...this.keys].sort((a, b) => Number(a.on) - Number(b.on) || b.dead - a.dead)
+    const n = t.keys.length, pitch = Math.min(1.28, 12.2 / n), free = [...this.keys].sort((a, b) => Number(a.on) - Number(b.on) || b.dead - a.dead)
     t.keys.forEach((dir, i) => {
       const k = free[i]
-      Object.assign(k, { on: true, dir, flip: t.flip[i], x: (i - (n - 1) / 2) * pitch, y: 0, z: (dir === 2 ? -0.1 : dir === 1 ? 0.1 : 0), s: Math.min(1, pitch / 1.1), press: 0, born: -i * 0.022, dead: -1, vx: 0, vy: 0, vz: 0, spin: 0, roll: 0, shake: 9, done: false, miss: false })
+      Object.assign(k, { on: true, dir, flip: t.flip[i], x: (i - (n - 1) / 2) * pitch, y: 0, z: -0.42 + (dir === 2 ? -0.1 : dir === 1 ? 0.1 : 0), s: Math.min(1.16, pitch / 1.1), press: 0, born: -i * 0.022, dead: -1, vx: 0, vy: 0, vz: 0, spin: 0, roll: 0, shake: 9, done: false, miss: false })
       k.tone.copy(k.flip ? RED : IVORY); k.glyph.copy(k.flip ? WHITE : INK)
       this.live.push(k)
     })
@@ -208,7 +208,7 @@ void main(){
     })
     this.caps.flush(); this.glyphs.flush()
     const v = this.show, S = this.scaleK
-    this.board.position.set(0, -2.86 - (1 - v) * 4, 0); this.board.scale.setScalar(S)
+    this.board.position.set(0, -2.78 - (1 - v) * 4, 0); this.board.scale.setScalar(S)
     ;((this.scene.getObjectByName('dim') as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.a.value = v
     this.scene.visible = v > 0.01
   }

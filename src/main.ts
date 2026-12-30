@@ -1,27 +1,39 @@
 import './ui/fonts.css'
+import './ui/app.css'
 import data from './data/songs.json'
+import { makeLibrary } from './core/library'
+import { makePlayer } from './core/player'
+import { loadSettings } from './core/settings'
 import type { Song } from './core/types'
 import { Keys } from './hud/keys'
 import { Gl } from './stage/gl'
 import { Stage } from './stage/stage'
 import { still } from './still'
+import { startApp } from './ui/app'
 
 const songs = data as unknown as Song[]
 const canvas = document.querySelector<HTMLCanvasElement>('#gl')!
-document.body.style.cssText = 'margin:0;background:#000;overflow:hidden'
-canvas.style.cssText = 'display:block;width:100vw;height:100vh'
-const gl = new Gl(canvas)
-await Promise.all(['GSong', 'GBrush', 'GWild', 'GGrass', 'GCute', 'GFat', 'GWei', 'GLub', 'GHei', 'GNum', 'GNum2'].map(f => document.fonts.load(`40px ${f}`, '空').catch(() => [])))
+// 招牌、棋子、标题的字都要先有，再搭布景
+await Promise.all([...document.fonts].map(f => f.load().catch(() => null)))
+const gl = new Gl(canvas, loadSettings().quality === 'low' ? 0 : 4)
 const stage = new Stage(gl), keys = new Keys(gl)
-gl.resize(innerWidth, innerHeight, devicePixelRatio)
-stage.resize(innerWidth, innerHeight); keys.resize(innerWidth, innerHeight)
-;(window as unknown as { __still: unknown }).__still = async (o: Parameters<typeof still>[3]) => {
-  await still(stage, keys, songs, o)
-  const t = performance.now()
-  gl.renderer.info.autoReset = false; gl.renderer.info.reset()
-  stage.render()
-  const { calls, triangles } = gl.renderer.info.render
-  gl.over(keys.scene, keys.cam)
-  const px = new Uint8Array(4), c = gl.renderer.getContext(); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px)
-  return { ms: Math.round(performance.now() - t), calls, triangles }
+
+if (new URLSearchParams(location.search).has('still')) {
+  // 截图用：tools/shot.mjs
+  gl.resize(innerWidth, innerHeight, devicePixelRatio); stage.resize(innerWidth, innerHeight); keys.resize(innerWidth, innerHeight)
+  Object.assign(window, {
+    __still: async (o: Parameters<typeof still>[3]) => {
+      await still(stage, keys, songs, o)
+      const t = performance.now()
+      gl.renderer.info.autoReset = false; gl.renderer.info.reset()
+      stage.render()
+      const { calls, triangles } = gl.renderer.info.render
+      gl.over(keys.scene, keys.cam)
+      const px = new Uint8Array(4), c = gl.renderer.getContext(); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px)
+      return { ms: Math.round(performance.now() - t), calls, triangles }
+    },
+  })
+} else {
+  const library = makeLibrary(songs)
+  Object.assign(window, { __app: startApp({ songs, gl, stage, keys, library, player: makePlayer(library) }) })
 }

@@ -45,7 +45,8 @@ export class S09 extends Set {
     const groove = this.many(box(0.62, 0.02, 0.045, 0), mat('#5d6462', { rough: 1 }), 72, false)
     for (let i = 0; i < 72; i++) { const a = (i / 72) * TAU, r = i % 2 ? 1.12 : 0.78; groove.put(i, Math.cos(a) * r, 0.002, Math.sin(a) * r, 0, -a + 0.35, 0) }
     // 青石板院子
-    const R = rng(21), slab = this.many(box(0.98, 0.2, 0.68, 0.03, 2), mat('#ffffff', { rough: 0.72 }), 22 * 16)
+    const R = rng(21), slab = this.many(box(0.98, 0.2, 0.68, 0.025, 1), mat('#ffffff', { rough: 0.72 }), 22 * 16)
+    slab.castShadow = false
     let q = 0
     for (let j = 0; j < 16; j++) for (let i = 0; i < 22; i++) { const x = (i - 10.5) * 1.02 + (j % 2) * 0.5, z = 4.6 - j * 0.71; slab.put(q, x, -0.37 + R() * 0.035, z, 0, 0, 0); slab.tint(q++, col('#55656b').lerp(col('#3c4a55'), R())) }
     // 墙：抹灰的院墙，上面压瓦
@@ -90,7 +91,7 @@ export class S09 extends Set {
     const N = this.cats.length, fm = mat('#ffffff', { rough: 0.9 })
     this.body = this.many(new THREE.SphereGeometry(0.5, 20, 16), fm, N * 2); this.head = this.many(new THREE.SphereGeometry(0.5, 20, 16), fm, N)
     this.ear = this.many(new THREE.ConeGeometry(0.5, 1, 4), fm, N * 2); this.paw = this.many(new THREE.CapsuleGeometry(0.5, 1, 4, 10), fm, N * 2)
-    this.tail = this.many(new THREE.SphereGeometry(0.5, 10, 8), fm, N * 15)
+    this.tail = this.many(new THREE.SphereGeometry(0.5, 8, 6), fm, N * 15)
     this.eye = this.many(new THREE.SphereGeometry(0.5, 12, 10), flat('#e6ff5c', 2.1), N * 2, false); this.mouth = this.many(new THREE.SphereGeometry(0.5, 10, 8), flat('#c9333a', 0.8), N, false)
     this.cats.forEach((c, i) => { const k = fur[c.tone]; for (const j of [0, 1]) { this.body.tint(i * 2 + j, k); this.ear.tint(i * 2 + j, k); this.paw.tint(i * 2 + j, k) } this.head.tint(i, k); for (let j = 0; j < 15; j++) this.tail.tint(i * 15 + j, k) })
     // 一堆干柴火

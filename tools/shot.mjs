@@ -8,7 +8,7 @@ import path from 'node:path'
 const dist = path.resolve(process.env.DIST || 'dist'), out = path.resolve(process.env.OUT || 'shots')
 fs.mkdirSync(out, { recursive: true })
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.m4a': 'audio/mp4' }
-const srv = http.createServer((q, r) => { let p = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html'); r.setHeader('content-type', types[path.extname(p)] || 'application/octet-stream'); fs.createReadStream(p).pipe(r) })
+const srv = http.createServer((q, r) => { const u = decodeURIComponent(new URL(q.url, 'http://x').pathname); let p = u.startsWith('/music/') ? path.resolve('.' + u) : path.join(dist, u); if (u.startsWith('/music/') && !fs.existsSync(p)) { r.statusCode = 404; r.end(); return } if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html'); r.setHeader('content-type', types[path.extname(p)] || 'application/octet-stream'); fs.createReadStream(p).pipe(r) })
 await new Promise(r => srv.listen(0, '127.0.0.1', r))
 const prof = fs.mkdtempSync('/tmp/rhythm-shot-')
 const ch = spawn(process.env.CHROME || '/usr/bin/google-chrome', ['--headless=new', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0', '--hide-scrollbars', '--no-first-run', '--disable-extensions', '--mute-audio', '--user-data-dir=' + prof, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
@@ -24,9 +24,9 @@ try {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), { sessionId: S } = await send('Target.attachToTarget', { targetId, flatten: true })
     await send('Runtime.enable', {}, S); await send('Page.enable', {}, S)
     await send('Emulation.setDeviceMetricsOverride', { width: j.w || 960, height: j.h || 540, deviceScaleFactor: j.dpr || 1, mobile: false }, S)
-    await send('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/${j.url || ''}` }, S)
+    await send('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/${j.url ?? '?still'}` }, S)
     const ev = async s => { const r = await send('Runtime.evaluate', { expression: s, awaitPromise: true, returnByValue: true }, S); if (r.exceptionDetails) logs.push('执行出错 ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text).slice(0, 500)); return r.result?.value }
-    for (let i = 0; i < 200 && !(await ev('!!window.__still')); i++) await zz(100)
+    for (let i = 0; i < 200 && !(await ev('!!(window.__still||window.__app)')); i++) await zz(100)
     for (const s of j.do) {
       if (s.still) { const v = await ev(`__still(${JSON.stringify(s.still)})`); console.log(at(), JSON.stringify(s.still), JSON.stringify(v)) }
       if (s.wait) await zz(s.wait)
