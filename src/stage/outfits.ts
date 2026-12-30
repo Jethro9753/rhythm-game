@@ -174,11 +174,13 @@ const MAKE: Record<number, Make> = {
   },
   // 半生尽在不言中：前进帽；脚下的棋子由布景来做
   12: (_r, wear) => {
-    const wool = paint(256, 256, (c, w) => { c.fillStyle = '#5b5a52'; c.fillRect(0, 0, w, w); c.strokeStyle = 'rgba(28,26,24,.55)'; for (let i = 0; i < w; i += 32) { c.lineWidth = i % 64 ? 3 : 8; c.beginPath(); c.moveTo(i, 0); c.lineTo(i, w); c.moveTo(0, i); c.lineTo(w, i); c.stroke() } }, { repeat: [2, 2] })
-    const m = mat('#ffffff', { rough: 0.95, map: wool }), hat = g(mesh(lathe([[0.5, 0], [0.62, 0.1], [0.56, 0.22], [0.3, 0.3], [0, 0.31]], 32), m), at(mesh(lathe([[0, 0], [0.42, 0], [0.42, 0.04], [0, 0.05]], 32), m), 0, 0.0, 0.42, 0.18), mesh(ball(0.05), m, 0, 0.32, 0))
-    hat.scale.z = 0.76
+    // 八片布拼的帽子，前面一道硬帽檐
+    const m = mat('#7a7263', { rough: 0.95 }), seam = mat('#4e483d', { rough: 0.95 }), hat = g(mesh(lathe([[0.52, 0], [0.66, 0.09], [0.6, 0.21], [0.34, 0.31], [0, 0.33]], 40), m), mesh(ball(0.05), seam, 0, 0.34, 0), mesh(new THREE.TorusGeometry(0.53, 0.035, 8, 48).rotateX(Math.PI / 2), seam, 0, 0.02, 0))
+    for (let i = 0; i < 4; i++) { const q = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.55, 0.03], [0.665, 0.1], [0.605, 0.22], [0.34, 0.317], [0, 0.337], [-0.34, 0.317], [-0.605, 0.22], [-0.665, 0.1], [-0.55, 0.03]].map(([x, y]) => new THREE.Vector3(x, y, 0))), 40, 0.009, 5); q.rotateY((i / 4) * Math.PI + 0.39); hat.add(mesh(q, seam)) }
+    const peak = new THREE.CylinderGeometry(0.5, 0.52, 0.045, 40, 1, false, -Math.PI / 2, Math.PI); hat.add(at(mesh(peak, seam), 0, 0.015, 0.33, 0.2))
+    hat.scale.z = 0.8
     wear('head', at(hat, 0, 0, 0, 0, 0, 0.06))
-    return { crewHat: { geo: lathe([[0.5, 0], [0.6, 0.1], [0.3, 0.28], [0, 0.29]], 20), mat: mat('#5b5a52', { rough: 0.95 }) } }
+    return { crewHat: { geo: lathe([[0.5, 0], [0.6, 0.1], [0.3, 0.28], [0, 0.29]], 20), mat: mat('#7a7263', { rough: 0.95 }) } }
   },
   // 一呼嗨儿那呼嗨儿：头上一朵大花，两手转手绢
   13: (_r, wear) => {

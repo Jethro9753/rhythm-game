@@ -95,7 +95,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     if (!unlocked || !have.has(s.id)) return
     playT = window.setTimeout(() => { if (mode === 'pick' && song() === s) void player.play(s, { from: a, loop: [a, b], fade: 0.7 }).catch(() => {}) }, 120)
   }
-  const need = q(pick, '.need'), file = el('<input type="file" multiple accept="audio/*,video/mp4,.m4a,.mp3,.mp4" style="display:none">') as HTMLInputElement
+  const need = q(pick, '.need'), file = el('<input type="file" multiple accept=".mp4,.m4a,.mp3,.aac,.wav,.flac,.ogg" style="display:none">') as HTMLInputElement
   document.body.append(file)
   need.onclick = () => file.click(); file.onchange = () => { if (file.files?.length) void take(file.files); file.value = '' }
   function needs() { const n = songs.length - have.size; need.style.display = n ? '' : 'none'; if (n) need.innerHTML = have.size ? `<strong>还差 ${n} 首的音乐</strong>把那段 43 分钟的录音拖到这里，或者点一下选文件。` : `<strong>先放音乐</strong>把那段 43 分钟的录音拖到这里，或者点一下选文件。只要一次，存在你自己电脑里，不会上传。` }

@@ -11,7 +11,8 @@ FILES = dict(song=("GSong", "song.ttf"), brush=("GBrush", "brush.ttf"), wild=("G
 ASCII = "".join(map(chr, range(32, 127)))
 want = {k: set() for k in FILES}
 want["num"] |= set("0123456789+×x%.,:-/ ABCDEFGHIJKLMNOPQRSTUVWXYZ"); want["num2"] |= set(ASCII); want["hei"] |= set(ASCII + "，。、：；！？「」《》（）·…—～←↑→↓×")
-bare = lambda t: re.sub(r"/\*.*?\*/|(?<![:\"'])//[^\n]*", "", t, flags=re.S)
+# 去掉注释。前面紧挨着字母的 /* 是 audio/* 这种，不是注释
+bare = lambda t: re.sub(r"(?<![\w\"'])/\*.*?\*/|(?<![:\"'])//[^\n]*", "", t, flags=re.S)
 for f in here.glob("src/**/*.ts"):
     t = bare(f.read_text("utf8"))
     for k, s in re.findall(r"ink\('(\w+)',\s*'([^']+)'", t): want[k] |= set(s)
