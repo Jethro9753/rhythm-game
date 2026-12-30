@@ -1,0 +1,61 @@
+import * as THREE from 'three'
+import type { Judge } from '../core/types'
+import type { Tick } from './conductor'
+import type { Drift } from './fx'
+import type { Grade } from './gl'
+import { free, Many, type Hex } from './kit'
+import type { MoveName } from './moves'
+import type { Stage } from './stage'
+
+type V3 = [number, number, number]
+export interface Look {
+  /** 天：顶、中、底 */
+  sky: [Hex, Hex, Hex]
+  /** 中间那层颜色在多高（方向的 y，-1..1） */
+  skyMid?: number
+  /** 天上再加点什么。能用 d（方向）、uTime、uBeat、uFever、uHit、fbm()，改 c */
+  skyExtra?: string
+  fog: [Hex, number, number]
+  /** 主光：颜色、强度、从哪来 */
+  key: [Hex, number, V3]
+  /** 轮廓光 */
+  rim: [Hex, number, V3]
+  /** 天光、地光、强度 */
+  fill: [Hex, Hex, number]
+  /** 反射的强弱 */
+  env?: number
+  grade?: Partial<Omit<Grade, 'lo' | 'hi'>> & { lo?: Hex; hi?: Hex }
+  cam?: { az?: number; el?: number; dist?: number; y?: number; fov?: number }
+  /** 伴舞穿什么色 */
+  crew?: Hex[]
+  /** 连击大字：颜色、放哪、每格多大 */
+  combo?: { color: Hex; hot?: Hex; at?: V3; size?: number }
+  /** 地面光环 */
+  ring?: Hex
+  /** 平时跳这些、连击高了跳那些 */
+  moves?: { easy?: MoveName[]; hot?: MoveName[] }
+}
+
+/** 一首歌一场戏 */
+export abstract class Set {
+  readonly root = new THREE.Group()
+  abstract look: Look
+  private drifts: Drift[] = []
+  constructor(readonly st: Stage) {}
+  abstract build(): void
+  update(_k: Tick): void {}
+  /** 每拍一次，n 从 0 数 */
+  beat(_n: number, _k: Tick): void {}
+  /** 每小节一次 */
+  bar(_n: number, _k: Tick): void {}
+  /** 唱到了什么 */
+  cue(_name: string, _k: Tick): void {}
+  hit(_j: Judge, _combo: number, _k: Tick): void {}
+  fever(_level: number, _k: Tick): void {}
+
+  add<T extends THREE.Object3D>(o: T, x = 0, y = 0, z = 0): T { if (x || y || z) o.position.set(x, y, z); this.root.add(o); return o }
+  many(g: THREE.BufferGeometry, m: THREE.Material, n: number, shadow = true) { return this.add(new Many(g, m, n, shadow)) }
+  drift(d: Drift) { this.drifts.push(d); this.root.add(d); return d }
+  tickDrifts(dt: number) { for (const d of this.drifts) d.update(dt) }
+  dispose() { free(this.root) }
+}
