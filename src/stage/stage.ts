@@ -36,14 +36,15 @@ export class Stage {
   song!: Song
   outfit!: Outfit
   private con!: Conductor
-  private key = new THREE.DirectionalLight()
-  private rim = new THREE.DirectionalLight()
-  private fill = new THREE.HemisphereLight()
+  /** 主光、轮廓光、天光：布景想让光跟着歌变，就在 update 里改它们 */
+  readonly key = new THREE.DirectionalLight()
+  readonly rim = new THREE.DirectionalLight()
+  readonly fill = new THREE.HemisphereLight()
   /** 主角身边的一盏灯，按中时亮一下 */
   readonly spot = new THREE.PointLight('#fff', 0, 9, 1.6)
   private sky!: THREE.Mesh
   private env: THREE.WebGLRenderTarget | null = null
-  private grade!: Grade
+  grade!: Grade
   private view: Shot = { ...HOME }
   private aim: Shot = { ...HOME }
   private aimUntil = -1

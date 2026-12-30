@@ -1,0 +1,263 @@
+import { offsetFrom } from '../core/calibrate'
+import { makeChart } from '../core/chart'
+import { beatAt, timeAt } from '../core/clock'
+import { makeGame } from '../core/game'
+import { best, record } from '../core/records'
+import { loadSettings, saveSettings } from '../core/settings'
+import type { Dir, Game, GameEvent, Library, Player, Result, Song } from '../core/types'
+import type { Keys } from '../hud/keys'
+import type { Gl } from '../stage/gl'
+import { col, ink } from '../stage/kit'
+import type { Stage } from '../stage/stage'
+import titles from './titles.json'
+import { cheer, JUDGES, LEVELS, mmss, RANK_SAY, wan } from './words'
+
+type Mode = 'hello' | 'pick' | 'play' | 'pause' | 'result' | 'set' | 'tune'
+const FONTS: Record<string, [string, number]> = { hei: ['GHei', 1], song: ['GSong', 0.9], brush: ['GBrush', 1.06], wild: ['GWild', 1.18], grass: ['GGrass', 1.28], cute: ['GCute', 1], fat: ['GFat', 1], wei: ['GWei', 1], lub: ['GLub', 1] }
+const face = (s: Song) => FONTS[(titles as Record<string, { font: string }>)[s.n]?.font ?? 'hei']
+const DIRS: Record<string, Dir> = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3, KeyA: 0, KeyS: 1, KeyW: 2, KeyD: 3 }
+
+const el = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement }
+const replay = (e: Element, ...c: string[]) => { e.classList.remove('go', 'in', ...c); void (e as HTMLElement).offsetWidth; e.classList.add(...c) }
+
+export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; library: Library; player: Player }) {
+  const { songs, gl, stage, keys, library, player } = o
+  const ui = document.querySelector<HTMLElement>('#ui')!
+  const set = loadSettings()
+  const save = () => saveSettings(set)
+  let mode: Mode = 'hello', cur = 8, have = new Set<string>(), game: Game | null = null, auto = false, silent = false, ended = 0
+  let virt = 0, stopped = 0, unlocked = false, shown = -1, counted = 9
+  const song = () => songs[cur]
+
+  // ---------- 界面骨架 ----------
+  const veil = el('<div id="veil"></div>'); document.body.append(veil)
+  const hello = el(`<div class="layer"><div class="shade"></div><div class="hero hi"><h1 style="font-family:GFat;font-size:10.5em" class="big">${[...ink('fat', '小克蹦迪')].map(c => `<b style="font-weight:400;display:inline-block">${c}</b>`).join('')}</h1><div class="meta">14 首歌，14 个场子</div><div class="meta" style="margin-top:2.2em;font-size:1.5em"><span>按 <kbd>空格</kbd> 开蹦</span></div></div></div>`)
+  const pick = el(`<div class="layer"><div class="shade"></div><div class="logo"><b>小</b><b>克</b><b>蹦</b><b>迪</b></div><div class="wheel"></div>
+    <div class="hero"><div class="no num"><span></span><i></i></div><h1></h1><div class="meta"></div><div class="levels on">${LEVELS.map(l => `<button data-l="${l.id}">${l.name}</button>`).join('')}</div></div>
+    <div class="foot"><span><kbd>↑</kbd><kbd>↓</kbd> 换歌</span><span><kbd>←</kbd><kbd>→</kbd> 换难度</span><button class="on start"><kbd>空格</kbd> 开始</button><button class="on auto"><kbd>A</kbd> 看它自己跳</button></div>
+    <div class="corner on"><button class="full">全屏</button><button class="setb">设置</button></div>
+    <button class="need on"></button></div>`)
+  const hud = el(`<div class="layer"><div class="line"></div><div class="name"></div><div class="score"><div class="num">0</div><div class="lamps"><i></i><i></i><i></i><i></i></div></div><div class="card"><h2></h2><p></p></div><div class="word"></div><div class="late"></div><div class="tip"></div></div>`)
+  const pause = el(`<div class="layer on"><div class="mid"><h3>歇会儿</h3><div class="list"><button data-a="go">接着蹦</button><button data-a="again">从头来</button><button data-a="out">换一首</button></div></div></div>`)
+  const end = el(`<div class="layer on"><div class="shade"></div><div class="end"><div class="rank num"></div><div class="say"></div><div class="pts num"></div><div class="tally"></div><div class="act"><button class="main" data-a="again">再来一次</button><button data-a="out">换一首</button></div></div></div>`)
+  const sets = el(`<div class="layer on"><div class="mid" style="width:33em"><h3>设置</h3>
+    <label class="row"><span>音乐</span><input type="range" min="0" max="100" data-s="music"><output></output></label>
+    <label class="row"><span>按键声</span><input type="range" min="0" max="100" data-s="fx"><output></output></label>
+    <label class="row"><span>声音延迟</span><input type="range" min="-200" max="300" step="5" data-s="offset"><output></output></label>
+    <div class="row"><span>画质</span><div class="seg" data-g="quality"><button data-v="auto">自动</button><button data-v="high">高</button><button data-v="low">省电</button></div></div>
+    <div class="row"><span>闪光</span><div class="seg" data-g="calm"><button data-v="0">正常</button><button data-v="1">少闪一点</button></div></div>
+    <div class="act"><button class="main" data-a="ok">好了</button><button data-a="tune">跟拍子对一下延迟</button><button data-a="clear">清掉存的音乐</button></div></div></div>`)
+  const tune = el(`<div class="layer on"><div class="mid tune"><h3>对一下延迟</h3><p>听着点，每响一下按一次空格。<br>按满 16 下就好。</p><div class="dot num">0</div><p class="r">&nbsp;</p><div class="act" style="justify-content:center"><button class="main" data-a="ok">用这个</button><button data-a="redo">重来</button><button data-a="back">不改了</button></div></div></div>`)
+  ui.append(hello, pick, hud, pause, end, sets, tune)
+  const q = <T extends HTMLElement = HTMLElement>(r: HTMLElement, s: string) => r.querySelector<T>(s)!
+  const layers: Partial<Record<Mode, HTMLElement>> = { hello, pick, pause, result: end, set: sets, tune }
+  const go = (m: Mode) => { mode = m; for (const [k, l] of Object.entries(layers)) l.classList.toggle('show', k === m); hud.classList.toggle('show', m === 'play' || m === 'pause'); keys.visible = m === 'play' || m === 'pause' }
+
+  // ---------- 选歌 ----------
+  const wheel = q(pick, '.wheel'), hero = q(pick, '.hero')
+  const items = songs.map((s, i) => { const b = el(`<button class="song on"><span class="n num">${String(s.n).padStart(2, '0')}</span><span class="t">${s.title}</span></button>`); b.onclick = () => choose(i); wheel.append(b); return b })
+  let loadT = 0, playT = 0
+  const chorus = (s: Song) => { const p = s.parts.find(p => p.kind === 'chorus') ?? s.parts[1]; return [timeAt(s, p.at), timeAt(s, p.at + Math.min(64, p.len))] as [number, number] }
+  function paint() {
+    const s = song(), n = songs.length, b = best(s.id, set.level), [f, k] = face(s)
+    items.forEach((e, i) => { let d = ((i - cur + n * 1.5) % n) - n / 2; if (d < -n / 2) d += n; const y = d === 0 ? 0 : d < 0 ? -10.6 + (d + 1) * 2.6 : 11 + (d - 1) * 2.6; e.style.transform = `translateY(calc(${y}em - 50%))`; e.style.opacity = d === 0 || Math.abs(d) > 3 ? '0' : String(0.92 - (Math.abs(d) - 1) * 0.3); e.style.pointerEvents = d && Math.abs(d) < 4 ? 'auto' : 'none' })
+    const h = q(hero, 'h1')
+    h.textContent = s.title; h.style.fontFamily = f; h.style.fontSize = `${(s.title.length > 6 ? 5.5 : 6.7) * k}em`
+    q(hero, '.no span').textContent = String(s.n).padStart(2, '0')
+    q(hero, '.meta').innerHTML = `<span><span class="num2">${s.bpm}</span> 拍</span><span class="num2">${mmss(s.length)}</span><span>${b ? `最好 <span class="num2">${b.rank}　${wan(b.score)}</span>` : '还没玩过'}</span>`
+    for (const e of pick.querySelectorAll<HTMLElement>('.levels button')) e.classList.toggle('me', e.dataset.l === set.level)
+  }
+  function choose(i: number) {
+    cur = (i + songs.length) % songs.length
+    player.fx.ui('move'); paint(); replay(hero, 'in')
+    clearTimeout(loadT); clearTimeout(playT)
+    player.stop(0.25)
+    loadT = window.setTimeout(() => { void scene() }, 160)
+  }
+  /** 换布景：盖一下，搭好再掀开 */
+  async function scene() {
+    const i = cur
+    if (i !== shown) {
+      veil.classList.remove('off')
+      await new Promise(r => setTimeout(r, 200))
+      if (i !== cur) return
+      stage.load(songs[i]); shown = i
+      const c = stage.set.look.ring ?? stage.set.look.key[0]
+      document.documentElement.style.setProperty('--a', `#${col(c).getHexString()}`); keys.theme(c)
+    }
+    virt = chorus(songs[i])[0]
+    requestAnimationFrame(() => requestAnimationFrame(() => veil.classList.add('off')))
+    preview()
+  }
+  function preview() {
+    clearTimeout(playT)
+    const s = song(), [a, b] = chorus(s)
+    if (!unlocked || !have.has(s.id)) return
+    playT = window.setTimeout(() => { if (mode === 'pick' && song() === s) void player.play(s, { from: a, loop: [a, b], fade: 0.7 }).catch(() => {}) }, 120)
+  }
+  const need = q(pick, '.need'), file = el('<input type="file" multiple accept="audio/*,video/mp4,.m4a,.mp3,.mp4" style="display:none">') as HTMLInputElement
+  document.body.append(file)
+  need.onclick = () => file.click(); file.onchange = () => { if (file.files?.length) void take(file.files); file.value = '' }
+  function needs() { const n = songs.length - have.size; need.style.display = n ? '' : 'none'; if (n) need.innerHTML = have.size ? `<strong>还差 ${n} 首的音乐</strong>把那段 43 分钟的录音拖到这里，或者点一下选文件。` : `<strong>先放音乐</strong>把那段 43 分钟的录音拖到这里，或者点一下选文件。只要一次，存在你自己电脑里，不会上传。` }
+  async function take(files: Iterable<File>) {
+    need.style.display = ''; need.innerHTML = '<strong>正在拆歌</strong><span>马上好</span><div class="bar"><i></i></div>'
+    try {
+      const r = await library.add(files, p => { q(need, 'span').textContent = p.note; q(need, 'i').style.width = `${(100 * p.done) / Math.max(1, p.of)}%` })
+      have = await library.have(); needs()
+      if (!r.added.length) { need.style.display = ''; need.innerHTML = '<strong>没认出来</strong>要那段 43 分 24 秒的整段录音，或者切好的单首歌。点一下重新选。' }
+      preview()
+    } catch (e) { need.innerHTML = `<strong>没读成</strong>${e instanceof Error ? e.message : ''} 点一下重新选。` }
+  }
+  addEventListener('dragover', e => { e.preventDefault(); pick.classList.add('drop') })
+  addEventListener('dragleave', e => { if (!e.relatedTarget) pick.classList.remove('drop') })
+  addEventListener('drop', e => { e.preventDefault(); pick.classList.remove('drop'); if (e.dataTransfer?.files.length) { if (mode === 'hello') wake(); void take(e.dataTransfer.files) } })
+
+  // ---------- 开打 ----------
+  const word = q(hud, '.word'), late = q(hud, '.late'), card = q(hud, '.card'), tip = q(hud, '.tip'), score = q(hud, '.score .num'), line = q(hud, '.line')
+  let points = 0
+  async function start(watch = false) {
+    clearTimeout(playT); player.stop(0.12)
+    const s = song()
+    if (shown !== cur) await scene()
+    clearTimeout(playT)
+    auto = watch; silent = !have.has(s.id); ended = 0; points = 0; counted = 4
+    game = makeGame(s, makeChart(s, set.level), { offset: set.offset, auto })
+    game.on(react)
+    keys.reset(); stage.play = 1; stage.side = 0; stage.calm = set.calm
+    const [f] = face(s)
+    q(card, 'h2').textContent = s.title; q(card, 'h2').style.fontFamily = f; q(card, 'h2').style.fontSize = `${s.title.length > 6 ? 5.8 : 7}em`; q(card, 'p').textContent = auto ? '看它自己跳' : LEVELS.find(l => l.id === set.level)!.name
+    q(hud, '.name').innerHTML = `${s.title}<small>${auto ? '看它自己跳' : LEVELS.find(l => l.id === set.level)!.name}</small>`
+    tip.classList.remove('show'); word.className = 'word'; late.className = 'late'
+    for (const i of hud.querySelectorAll('.lamps i')) i.classList.remove('on_')
+    go('play'); replay(card, 'go')
+    if (silent) virt = -2.8
+    else try { await player.play(s, { from: 0, lead: 2.8 }) } catch { silent = true; virt = -2.8 }
+    player.muffle(0)
+  }
+  function react(e: GameEvent) {
+    const s = game!.song
+    stage.on(e); keys.on(e, s)
+    if (e.type === 'key') { if (e.ok) player.fx.key(e.index, game!.turn?.keys.length ?? e.index + 1); else player.fx.wrong() }
+    if (e.type === 'turn' && !auto && !best(s.id, set.level)) { tip.classList.toggle('show', e.turn.i < 2); tip.innerHTML = e.turn.flip.some(Boolean) ? '红色的键要<b style="font-weight:400;color:#ff8b7a">反着按</b>' : e.turn.i === 0 ? '先照着按完这一排方向键' : '光走到亮格时，拍一下空格' }
+    if (e.type === 'hit') {
+      player.fx.hit(e.judge, e.combo)
+      if (e.judge === 'miss') player.muffle(1)
+      word.textContent = cheer(e.judge, e.combo, e.chain); replay(word, 'word', 'go', e.judge, ...(e.judge === 'perfect' && e.chain >= 10 ? ['hot'] : []))
+      word.className = `word go ${e.judge}${e.judge === 'perfect' && e.chain >= 10 ? ' hot' : ''}`
+      late.className = 'late'
+      if (e.delta !== null && (e.judge === 'good' || e.judge === 'bad' || e.judge === 'great')) { void late.offsetWidth; late.textContent = e.delta < 0 ? '早了一点' : '晚了一点'; late.classList.add('go') }
+      tip.classList.toggle('show', false)
+    }
+    if (e.type === 'fever') hud.querySelectorAll('.lamps i').forEach((i, n) => i.classList.toggle('on_', n < e.level))
+    if (e.type === 'end') ended = performance.now() + 1500, finish(e.result)
+  }
+  let last: Result | null = null, fresh = false
+  function finish(r: Result) { last = r; fresh = record(r) }
+  function results() {
+    const r = last!
+    q(end, '.rank').textContent = r.rank; q(end, '.say').textContent = r.auto ? '这是它自己跳的，换你来' : RANK_SAY[r.rank]
+    q(end, '.pts').innerHTML = `${wan(r.score)}${fresh ? '<small>新纪录</small>' : ''}`
+    q(end, '.tally').innerHTML = (['perfect', 'great', 'good', 'bad', 'miss'] as const).map(j => `<b class="num">${r.counts[j]}</b><span>${JUDGES[j]}</span>`).join('') + `<b class="num">${r.maxCombo}</b><span>最长连击</span>`
+    q(end, '.end').classList.add('show_'); stage.play = 0; stage.side = 1; go('result')
+  }
+  const leave = () => { player.stop(0.3); game = null; stage.play = 0; stage.side = 1; keys.reset(); paint(); go('pick'); void scene() }
+  const hold = () => { if (mode !== 'play' || ended) return; if (!silent) player.pause(); stopped = clock(); go('pause') }
+  const carry = () => { go('play'); if (silent) virt = stopped - 1.2; else player.resume(1.2) }
+
+  // ---------- 设置、校准 ----------
+  let backTo: Mode = 'pick'
+  const openSet = () => { backTo = mode; for (const i of sets.querySelectorAll<HTMLInputElement>('input')) { const k = i.dataset.s as 'music' | 'fx' | 'offset'; i.value = String(k === 'offset' ? set.offset : Math.round(set[k] * 100)); mark(i) } segs(); go('set') }
+  const mark = (i: HTMLInputElement) => { i.style.setProperty('--v', `${((+i.value - +i.min) / (+i.max - +i.min)) * 100}%`); (i.nextElementSibling as HTMLElement).textContent = i.dataset.s === 'offset' ? `${i.value} 毫秒` : i.value }
+  const segs = () => { for (const g of sets.querySelectorAll<HTMLElement>('.seg')) { const v = g.dataset.g === 'calm' ? (set.calm ? '1' : '0') : set.quality; for (const b of g.querySelectorAll<HTMLElement>('button')) b.classList.toggle('me', b.dataset.v === v) } }
+  sets.addEventListener('input', e => { const i = e.target as HTMLInputElement, k = i.dataset.s as 'music' | 'fx' | 'offset'; if (!k) return; if (k === 'offset') set.offset = +i.value; else { set[k] = +i.value / 100; player.setVolume({ [k]: set[k] }) } mark(i); save() })
+  sets.addEventListener('change', e => { if ((e.target as HTMLInputElement).dataset.s === 'fx') player.fx.hit('perfect', 3) })
+  sets.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const g = b.parentElement!.dataset.g; if (g === 'quality') { set.quality = b.dataset.v as typeof set.quality; fit() } if (g === 'calm') { set.calm = b.dataset.v === '1'; stage.calm = set.calm } if (g) { segs(); save() } if (b.dataset.a === 'ok') go(backTo); if (b.dataset.a === 'tune') openTune(); if (b.dataset.a === 'clear') void library.clear().then(async () => { have = await library.have(); needs(); player.stop(0.2) }) })
+  let taps: number[] = [], beeps: number[] = [], beepT = 0, found = 0
+  function openTune() { player.stop(0.2); taps = []; beeps = []; found = set.offset; q(tune, '.dot').textContent = '0'; q(tune, '.r').innerHTML = '&nbsp;'; go('tune'); clearInterval(beepT); const t0 = performance.now() / 1000 + 0.6; let n = 0; beepT = window.setInterval(() => { const t = t0 + n * 0.5; if (performance.now() / 1000 >= t) { player.fx.count(n % 4 ? 1 : 0); beeps.push(performance.now() / 1000); n++ } }, 4) }
+  function tapTune(t: number) { taps.push(t); q(tune, '.dot').textContent = String(Math.min(16, taps.length)); const d = q(tune, '.dot'); d.classList.add('down'); setTimeout(() => d.classList.remove('down'), 90); if (taps.length >= 8) { const r = offsetFrom(taps, beeps); found = Math.round(r.offset); q(tune, '.r').textContent = r.enough ? `你按的比声音晚 ${found} 毫秒` : '再按几下' } if (taps.length >= 16) clearInterval(beepT) }
+  tune.addEventListener('click', e => { const a = (e.target as HTMLElement).closest('button')?.dataset.a; if (!a) return; if (a === 'redo') return openTune(); clearInterval(beepT); if (a === 'ok') { set.offset = found; save() } go('pick'); preview(); void a })
+
+  // ---------- 按键 ----------
+  function wake() { if (unlocked) return; unlocked = true; void player.unlock().then(() => { player.setVolume({ music: set.music, fx: set.fx }); player.fx.ui('ok'); preview() }); go('pick'); stage.side = 1; paint(); replay(hero, 'in') }
+  const levelBy = (d: number) => { const i = LEVELS.findIndex(l => l.id === set.level); set.level = LEVELS[(i + d + LEVELS.length) % LEVELS.length].id; save(); player.fx.ui('move'); paint() }
+  const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}) }
+  const menu = (box: HTMLElement, d: number) => { const l = [...box.querySelectorAll<HTMLElement>('.list button')], i = l.findIndex(b => b.classList.contains('me')); l.forEach(b => b.classList.remove('me')); l[(i + d + l.length) % l.length].classList.add('me'); player.fx.ui('move') }
+  addEventListener('keydown', e => {
+    const d = DIRS[e.code], sp = e.code === 'Space', ok = sp || e.code === 'Enter', esc = e.code === 'Escape'
+    if (d !== undefined || sp) e.preventDefault()
+    if (e.repeat && mode !== 'pick') return
+    if (mode === 'hello') return wake()
+    if (mode === 'play' && game) {
+      if (esc) return hold()
+      if (auto) return
+      const t = silent ? clock() : player.time(e.timeStamp)
+      if (d !== undefined) game.press(d, t); else if (sp) game.space(t)
+      return
+    }
+    if (mode === 'pick') { if (e.code === 'KeyA') return void start(true); if (e.code === 'ArrowUp' || e.code === 'KeyW') choose(cur - 1); else if (e.code === 'ArrowDown' || e.code === 'KeyS') choose(cur + 1); else if (e.code === 'ArrowLeft') levelBy(-1); else if (e.code === 'ArrowRight') levelBy(1); else if (ok && !e.repeat) { player.fx.ui('ok'); void start() } else if (e.code === 'KeyF') full(); return }
+    if (mode === 'pause') { if (esc) return carry(); if (d === 1 || d === 2) menu(pause, d === 1 ? 1 : -1); if (ok) q(pause, '.list button.me').click(); return }
+    if (mode === 'result') { if (ok) return void start(auto && false); if (esc) leave(); return }
+    if (mode === 'tune') { if (sp) tapTune(e.timeStamp / 1000); if (esc) q(tune, '[data-a=back]').click(); return }
+    if (mode === 'set' && (esc || ok)) go(backTo)
+  })
+  addEventListener('pointerdown', () => { if (mode === 'hello') wake() })
+  addEventListener('wheel', e => { if (mode === 'pick' && Math.abs(e.deltaY) > 8 && performance.now() - wheelAt > 130) { wheelAt = performance.now(); choose(cur + Math.sign(e.deltaY)) } }, { passive: true })
+  let wheelAt = 0
+  q(pick, '.levels').addEventListener('click', e => { const l = (e.target as HTMLElement).dataset.l; if (l) { set.level = l as typeof set.level; save(); player.fx.ui('move'); paint() } })
+  q(pick, '.start').onclick = () => void start(); q(pick, '.auto').onclick = () => void start(true); q(pick, '.setb').onclick = openSet; q(pick, '.full').onclick = full
+  pause.addEventListener('click', e => { const a = (e.target as HTMLElement).closest('button')?.dataset.a; if (a === 'go') carry(); if (a === 'again') { player.stop(0.1); void start(auto) } if (a === 'out') leave() })
+  end.addEventListener('click', e => { const a = (e.target as HTMLElement).closest('button')?.dataset.a; if (a === 'again') void start(); if (a === 'out') leave() })
+  addEventListener('blur', hold); document.addEventListener('visibilitychange', () => { if (document.hidden) hold() })
+
+  // ---------- 画面大小 ----------
+  function fit() {
+    const w = innerWidth, h = innerHeight, cap = set.quality === 'high' ? 2 : set.quality === 'low' ? 1 : 1.5
+    let r = Math.min(devicePixelRatio || 1, cap)
+    r = Math.min(r, Math.sqrt((set.quality === 'high' ? 8.3e6 : 3.7e6) / (w * h)))
+    if (set.quality === 'low') gl.scale = Math.min(gl.scale, 0.8)
+    if (set.quality === 'high') gl.scale = 1
+    gl.resize(w, h, r); stage.resize(w, h); keys.resize(w, h)
+  }
+  addEventListener('resize', fit)
+  // 卡就把画面分辨率降一点，不卡再慢慢加回来
+  let sum = 0, cnt = 0, calm = 0
+  function pace(ms: number) {
+    if (set.quality !== 'auto' || ms > 250) return
+    sum += ms; if (++cnt < 45) return
+    const avg = sum / cnt; sum = cnt = 0
+    if (avg > 20.5 && gl.scale > 0.5) { gl.scale = Math.max(0.5, gl.scale - 0.12); calm = 0; fit() } else if (avg < 17.2 && gl.scale < 1 && ++calm > 12 && mode === 'pick') { gl.scale = Math.min(1, gl.scale + 0.06); calm = 0; fit() }
+  }
+
+  // ---------- 每一帧 ----------
+  const clock = () => (mode === 'pause' ? stopped : (mode === 'play' || mode === 'result') && !silent ? player.time() : virt)
+  let prev = performance.now()
+  const logo = [...hello.querySelectorAll<HTMLElement>('.big b')], logo2 = [...pick.querySelectorAll<HTMLElement>('.logo b')]
+  function frame(now: number) {
+    requestAnimationFrame(frame)
+    const ms = now - prev, dt = Math.min(0.05, ms / 1000); prev = now
+    if (shown < 0) return
+    pace(ms)
+    const s = songs[shown]
+    let t: number
+    if (mode === 'play' || mode === 'pause' || mode === 'result') { if (silent && mode !== 'pause') virt += dt; t = clock() } else if (player.playing) t = player.time(); else { virt += dt; const [a, b] = chorus(s); if (virt > b) virt = a; t = virt }
+    if (mode === 'play' && game) {
+      const b = beatAt(s, t)
+      for (const n of [3, 2, 1, 0]) if (counted > n && b >= -n) { counted = n; player.fx.count(n as 0 | 1 | 2 | 3) }
+      game.tick(t)
+      points += (game.score - points) * (1 - Math.exp(-9 * dt)); score.textContent = wan(points)
+      line.style.transform = `scaleX(${Math.min(1, Math.max(0, t / s.length))})`
+      if (ended && now > ended) results()
+    }
+    const k = stage.tick(t, dt, mode === 'play' && game ? game : undefined)
+    keys.tick(k.beat, dt, s, mode === 'play' || mode === 'pause' ? game : null)
+    const L = mode === 'hello' ? logo : mode === 'pick' ? logo2 : null
+    if (L) L.forEach((c, i) => { const p = k.beat - i * 0.12, f = p - Math.floor(p), up = Math.floor(p) % 4 === i ? Math.sin(Math.PI * Math.min(1, f * 1.5)) : 0; c.style.transform = `translateY(${-up * 0.16}em) rotate(${up * (i % 2 ? 7 : -7)}deg) scaleY(${1 - 0.05 * k.kick})` })
+    stage.render(); gl.over(keys.scene, keys.cam)
+  }
+  void (async () => {
+    fit(); paint(); needs(); stage.side = 1; go('hello')
+    have = await library.have().catch(() => new Set<string>()); needs()
+    await scene(); requestAnimationFrame(frame)
+  })()
+  return { choose, start, get mode() { return mode }, get game() { return game }, player }
+}
