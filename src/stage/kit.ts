@@ -96,6 +96,10 @@ export const FONT = {
   fat: 'GFat, "PingFang SC", "Microsoft YaHei", sans-serif',
   hei: 'GHei, "PingFang SC", "Microsoft YaHei", sans-serif',
 }
+export type FontName = keyof typeof FONT
+/** 画布上要写的字都从这里过一遍：tools/fonts.py 靠它知道每种字体要打包哪些字 */
+export const ink = (_font: FontName, text: string) => text
+export const fontAt = (f: FontName, px: number) => `${px}px ${FONT[f]}`
 
 /** 画在画布上的贴图 */
 export function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, o: { repeat?: [number, number]; mip?: boolean; srgb?: boolean } = {}) {
