@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, dish, dumpling, dumplingBuddy, tasty, Toss } from '../food'
 import { Drift, halo, haloOn, LIT_HEAD, Spray, SUN } from '../fx'
-import { box, clamp, col, damp, inOut, lerp, mat, mesh, NOISE, out, paint, rng, smooth, TAU, type Many } from '../kit'
+import { box, clamp, col, damp, fontAt, ink, inOut, lerp, mat, mesh, NOISE, out, paint, rng, smooth, TAU, type Many } from '../kit'
 import { heartGeo } from '../robot'
 import { Set, type Look } from '../set'
 import { Beat, Bits, lathe, Smoke } from './parts'
@@ -41,7 +42,7 @@ export class S14 extends Set {
     crew: ['#fff3dc', '#f2a7a0', '#8cc48a', '#f3cf6a'],
     combo: { color: '#fffdf4', hot: '#e8432c', at: [0, 1.72, -2.3], size: 0.15, shade: 0 },
     ring: '#fff0b8',
-    moves: { easy: ['wave', 'groove', 'clap', 'shake', 'step', 'twist'], hot: ['flower', 'spin', 'jack', 'pump', 'copter', 'run'] },
+    moves: { easy: ['wave', 'groove', 'clap', 'shake', 'step', 'twist'], hot: ['flower', 'spin', 'guitar', 'jack', 'pump', 'bounce', 'copter', 'run'] },
   }
   private soup!: THREE.ShaderMaterial
   private noodle!: THREE.ShaderMaterial
@@ -53,6 +54,33 @@ export class S14 extends Set {
   private scallion!: Many; private sc: [number, number, number, number][] = []
   private sun!: THREE.Mesh; private sunGlow!: THREE.Mesh; private rays!: THREE.Mesh
   private smile = 0
+  private ship = new THREE.Group(); private flag!: THREE.Mesh; private crewD!: Buddies; private swim!: Many; private pod: { t: number; d: number; z: number; h: number; k: number }[] = []; private leapers: THREE.Mesh[] = []; private toss!: Toss; private shipX = 2.7; private dive = 0
+  /** 鸡架翻过来就是一条船，坐着三个饺子；左边一群饺子漂着；每按中一下，鸡架和饺子从汤里跃出来 */
+  private makeFleet() {
+    const hull = dish(chickenRack({ fine: true }), 1.95, { rough: 0.26 }); hull.rotation.set(Math.PI, 0.0, 0); hull.position.y = 0.72; this.ship.add(hull)
+    const m = new Bits(); m.bar('#dcb878', [0, 0.1, 0], [0, 1.75, 0], 0.028, 8).bar('#dcb878', [-0.36, 1.18, 0], [0.42, 1.2, 0], 0.02, 6); this.ship.add(m.mesh({ rough: 0.7 }))
+    const t = paint(384, 256, (g, w, h) => { g.fillStyle = '#d8342a'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd75a'; g.fillRect(0, 0, w, 14); g.fillRect(0, h - 14, w, 14); g.fillStyle = '#fff3d6'; g.font = fontAt('fat', 124); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ink('fat', '饺子号'), w / 2, h / 2 + 6) })
+    this.flag = mesh(new THREE.PlaneGeometry(0.86, 0.56, 12, 4).translate(0.43, 0, 0), mat('#ffffff', { rough: 0.8, map: t, side: THREE.DoubleSide }), 0.03, 1.46, 0); this.ship.add(this.flag)
+    this.crewD = new Buddies([{ x: -0.42, y: 0.34, z: 0, s: 0.5 }, { x: 0.12, y: 0.32, z: 0.04, s: 0.54 }, { x: 0.62, y: 0.38, z: 0, s: 0.46 }]); this.ship.add(this.crewD); this.ship.scale.setScalar(0.84); this.ship.position.set(2.7, G, 0.8); this.ship.rotation.y = -0.35; this.add(this.ship)
+    this.swim = this.many(dumplingBuddy(), tasty(), 9)
+    for (let i = 0; i < 8; i++) { const r = dish(i % 2 ? dumpling({ fine: true }) : chickenRack({ fine: true }), i % 2 ? 0.62 : 0.86, { rough: 0.28 }); r.visible = false; this.add(r); this.leapers.push(r); this.pod.push({ t: 9, d: 1, z: -1.4, h: 1, k: 0 }) }
+    this.toss = this.add(new Toss([[dumpling(), 0.36, 0.66], [chickenRack(), 0.44, 0.34]], { floor: G }))
+  }
+  /** 一跃：n 个从两边往中间翻过去 */
+  private breach(n: number) { for (let i = 0; i < n; i++) { const q = this.pod.reduce((a, b) => (b.t > a.t ? b : a)); q.t = -i * 0.09; q.d = i % 2 ? 1 : -1; q.z = -1.5 - Math.random() * 0.9; q.h = 1.7 + Math.random() * 0.8; q.k = 1.6 + Math.random() * 1.3 } }
+  chorus() { this.breach(8); this.dive = 1; this.pop(20); this.wave = 0; this.pullTo = 1.4; this.toss.burst(30, 0, 0.3, -2.4, { speed: 4.2, up: 7, life: 2.3, spread: 3 }); this.crewD.cheer(1.5); this.stars.burst(30, 0, 1.4, -2.6, { speed: 3.4, up: 3.6, life: 1.7, size: 1.1, spread: 3 }) }
+  fever(l: number) { this.breach(4); if (l >= 3) this.toss.rain(24) }
+  private fleet(k: Tick) {
+    this.crewD.step(k); this.dive = damp(this.dive, 0, 3, k.dt)
+    this.shipX = 2.72 + 0.2 * Math.sin(k.now * 0.27); this.ship.position.set(this.shipX, G + 0.06 + 0.07 * Math.sin(k.beat * Math.PI) * (0.4 + k.energy) + 0.3 * this.dive, 0.75); this.ship.rotation.set(0.05 * Math.sin(k.beat * Math.PI * 0.5 + 1), -0.35 + 0.12 * Math.sin(k.now * 0.3), 0.09 * Math.sin(k.beat * Math.PI * 0.5) * (0.5 + k.energy) + 0.14 * this.dive)
+    const p = this.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, x * 0.16 * Math.sin(x * 7 - k.now * 9)) } p.needsUpdate = true
+    for (let i = 0; i < 9; i++) { const a = k.now * 0.16 + i * 0.7, x = (i < 6 ? -2.75 : 2.4) + (i < 6 ? 0.85 : 1.6) * Math.cos(a) * (0.6 + 0.4 * ((i * 0.37) % 1)), z = (i < 6 ? 0.95 : -2.6) + 0.5 * Math.sin(a), j = Math.max(0, Math.sin(k.beat * Math.PI + i * 1.57)), up = 0.24 * j * k.energy + 0.8 * Math.sin(Math.PI * Math.min(1, this.dive)) * (i % 2 ? 1 : 0.6); this.swim.put(i, x, G - 0.1 + up, z, 0.12 * Math.sin(k.now * 2 + i), 0.4 * Math.sin(a) + this.dive * TAU, 0.2 * Math.sin(k.beat * Math.PI * 0.5 + i) * (0.4 + k.energy), 0.54) } this.swim.flush()
+    this.pod.forEach((q, i) => {
+      const o = this.leapers[i], was = q.t; q.t += k.dt; const f = q.t / 0.95; o.visible = f > 0 && f < 1; if (!o.visible) return
+      const x = q.d * (q.k + 2.6) * (1 - f) + q.d * -0.2 * f + q.d * q.k * 0.55 * f, y = G - 0.3 + q.h * 4 * f * (1 - f); o.position.set(x, y, q.z); o.rotation.set(0, q.d > 0 ? Math.PI : 0, (q.d > 0 ? 1 : -1) * (1.15 - 2.3 * f)); if (q.d > 0) o.rotation.z *= -1
+      for (const e of [0.06, 0.93]) if (was / 0.95 < e && f >= e) this.drops.burst(26, x, G, q.z, { speed: 1.6, up: 3.6, life: 0.9, size: 1.3, spread: 0.3 })
+    })
+  }
   private steam: { s: Smoke; x: number; z: number }[] = []
   private egg!: THREE.Group; private yolk!: THREE.Mesh
   private drops!: Spray; private green!: Spray; private love!: Spray; private stars!: Spray; private bub!: Many
@@ -71,7 +99,7 @@ export class S14 extends Set {
   }
 
   build() {
-    this.makeBowl(); this.makeSoup(); this.makeToppings(); this.makeChopsticks(); this.makeOutside()
+    this.makeBowl(); this.makeSoup(); this.makeToppings(); this.makeChopsticks(); this.makeOutside(); this.makeFleet()
     this.drops = this.add(new Spray(new THREE.SphereGeometry(0.026, 7, 5), '#f0b050', { n: 420, gravity: 8, drag: 0.2, glow: 0.35, floor: G }))
     this.green = this.add(new Spray(new THREE.TorusGeometry(0.075, 0.03, 6, 12), '#6cbf55', { n: 260, gravity: 5.5, drag: 0.6, spin: 6, glow: 0.2, floor: G + 0.03 }))
     this.love = this.add(new Spray(heartGeo(0.1, 0.03), '#e8503c', { n: 160, gravity: -0.6, drag: 1.2, spin: 2, glow: 0.45, flutter: 0.3 }))
@@ -215,7 +243,8 @@ void main(){float r=length(p);vec3 c=uC*(1.25-.25*r*r);float k=0.;vec2 q=vec2(ab
   }
   private pop(n: number) { for (const b of this.bubs) { if (n <= 0) return; if (b.t < b.life) continue; const a = Math.random() * TAU, r = 2.1 + Math.random() * 3.6; if (Math.sin(a) * r > 2.6) continue; b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.t = 0; b.life = 0.5 + Math.random() * 0.7; b.s = 0.07 + Math.random() * 0.14; n-- } }
   hit(j: Judge, combo: number) {
-    if (j === 'miss') { this.flat = 1; this.pullTo = 0; return }
+    if (j === 'miss') { this.flat = 1; this.pullTo = 0; this.crewD.flop(); return }
+    if (j !== 'bad') { this.crewD.cheer(1); this.dive = 1; this.breach(j === 'perfect' ? 2 + Math.min(3, Math.floor(combo / 8)) : 1) }
     if (j === 'bad') { this.flat = 0.5; return }
     if (j !== 'perfect') return
     const big = Math.min(1, combo / 24)
@@ -236,7 +265,7 @@ void main(){float r=length(p);vec3 c=uC*(1.25-.25*r*r);float k=0.;vec2 q=vec2(ab
     if (n === 'smile') this.smile = 1
   }
   update(k: Tick) {
-    this.st.crew.root.position.y = G + 0.2
+    this.st.crew.root.position.y = G + 0.2; this.fleet(k)
     const st = this.st, dt = k.dt, v: Record<string, number> = {}
     for (const q in this.b) v[q] = this.b[q].step(dt)
     this.wave += dt; this.flat = damp(this.flat, 0, 0.7, dt)

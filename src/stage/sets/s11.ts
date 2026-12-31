@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, dish, dumpling, pile, plateGeo, Toss } from '../food'
 import { Drift, LIT_HEAD, Rings, Spray, SUN } from '../fx'
-import { box, clamp, col, damp, hitEnv, lerp, mat, mesh, out, paint, rng, smooth, TAU, type Many } from '../kit'
+import { back, box, clamp, col, damp, fontAt, hitEnv, ink, lerp, mat, mesh, out, paint, rng, smooth, TAU, type Many } from '../kit'
 import { Set, type Look } from '../set'
 import { Beat, Bits, lathe } from './parts'
 
@@ -29,7 +30,8 @@ export class S11 extends Set {
     crew: ['#e8dcc0', '#5b76a0', '#b98a45', '#8fa3b8'],
     combo: { color: '#fff6da', hot: '#ffd23e', at: [0, 1.78, -2.2], size: 0.15 },
     ring: '#fff0b3',
-    moves: { easy: ['lock', 'step', 'groove', 'march', 'pump'], hot: ['spin', 'mill', 'copter', 'pump', 'jack', 'lock', 'run'] },
+    moves: { easy: ['lock', 'step', 'groove', 'march', 'pump'], hot: ['spin', 'mill', 'copter', 'pump', 'jack', 'lock', 'run', 'bounce'] },
+    rig: { colors: ['#fff0b3', '#7fb0ff', '#ff8a5a'], y: 6.6, z: -3.4, power: 0.3 },
   }
   private skin!: THREE.MeshStandardMaterial
   private drums: { x: number; y: number; z: number; ry: number; v: number }[] = []
@@ -56,7 +58,7 @@ export class S11 extends Set {
   private rings!: Drift
 
   build() {
-    this.makeStage(); this.makeClouds(); this.makeImps(); this.makeBolts()
+    this.makeStage(); this.makeClouds(); this.makeImps(); this.makeBolts(); this.makeNips()
     this.bits = this.add(new Spray(box(0.035, 0.035, 0.1, 0), '#fff2b0', { n: 420, gravity: 5, drag: 0.8, spin: 9, glow: 6 }))
     this.scrap = this.add(new Spray(new THREE.CircleGeometry(0.07, 3), '#d8362c', { n: 420, gravity: 1.1, drag: 1.5, spin: 5, flutter: 0.6, double: true, glow: 0.25 }))
     this.crumbs = this.add(new Spray(box(0.05, 0.03, 0.05, 0.01), '#e6b566', { n: 80, gravity: 6, drag: 0.4, spin: 6 }))
@@ -133,7 +135,7 @@ export class S11 extends Set {
     // 脚下几朵厚云：伴舞站两朵大的，别处漂几朵小的
     const sh = new THREE.Shape(); for (let q = 0; q <= 120; q++) { const a = (q / 120) * TAU, r = 0.86 + 0.16 * Math.abs(Math.sin(a * 4 + 0.4)) ** 0.7; sh[q ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r) }
     const g = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.15, 0)
-    this.pads = [[-2.95, -0.62, 1.85, 1.2, 0], [2.95, -0.62, 1.85, 1.2, 0], [-5.6, 0.9, 1.0, 0.7, -0.35], [5.7, 0.7, 1.1, 0.7, -0.3], [-6.8, -1.9, 1.3, 0.8, 0.15], [6.9, -2.0, 1.3, 0.8, 0.1]]
+    this.pads = [[-2.95, -0.62, 1.85, 1.2, 0], [2.95, -0.62, 1.85, 1.2, 0], [-5.6, 0.9, 1.0, 0.7, -0.35], [5.7, 0.7, 1.1, 0.7, -0.3], [-6.8, -1.9, 1.3, 0.8, 0.15], [6.9, -2.0, 1.3, 0.8, 0.1], [-2.9, 1.0, 1.35, 0.72, 0.04], [2.9, 1.0, 1.35, 0.72, 0.04]]
     this.pad = this.many(g, mat('#a9bcd8', { rough: 0.85 }), this.pads.length * 2)
     this.pads.forEach((_, i) => { this.pad.tint(i * 2, col('#a3b5d0')); this.pad.tint(i * 2 + 1, col('#5d779f')) })
   }
@@ -234,6 +236,8 @@ export class S11 extends Set {
     if (this.whipLeft > 0) { this.whipLeft--; const x = [-3.6, 3.4, -1.9, 2.1, 0][this.whipLeft % 5]; this.strike(x, -5.4, 7, 0.2); this.st.jolt(0.32) }
   }
   hit(j: Judge, combo: number) {
+    if (j === 'miss') this.buddies.flop(); else if (j !== 'bad') { this.buddies.cheer(1.1); this.roastUp = 1; this.pinch(this.nip++); if (combo > 9) this.pinch(this.nip++) }
+    if (j === 'perfect') { const n = 3 + Math.min(7, combo / 3); this.toss.burst(n, -2.8, 0.1, 0.8, { speed: 1.7, up: 6.2 }); this.toss.burst(n, 2.8, 0.1, 0.8, { speed: 1.7, up: 6.2 }) }
     if (j === 'miss') { this.bold = 1; for (const i of this.imps) if (i.t < 0) i.want = 1; return }
     if (j === 'bad') { this.bold = Math.max(this.bold, 0.5); return }
     this.bold = 0
@@ -254,7 +258,7 @@ export class S11 extends Set {
   }
 
   update(k: Tick) {
-    this.st.crew.root.position.y = G
+    this.st.crew.root.position.y = G; this.pinchAll(k)
     const dt = k.dt, v: Record<string, number> = {}
     for (const q in this.b) v[q] = this.b[q].step(dt)
     this.bold = damp(this.bold, 0, 0.35, dt)
@@ -269,7 +273,7 @@ export class S11 extends Set {
     const f = this.air.flash.value; f.w = damp(f.w, 0, 5, dt); if (k.fever > 2 && k.phase < 0.05 && Math.random() < 0.2) f.set((Math.random() - 0.5) * 16, 1, -10, 0.55)
     this.air.grey.value = damp(this.air.grey.value, Math.max(this.bold, v.sigh), 3, dt)
     this.layers.forEach((l, i) => { const u = l.m.uniforms; u.go.value += l.sp * dt * 0.12 * (1 + k.fever * 0.5); u.uHit.value = k.hit + 0.3 * k.kick * k.energy; l.o.position.x = 0.22 * Math.sin(k.beat * Math.PI * 0.5 + i * Math.PI); l.o.position.y = l.y + 0.07 * Math.sin(k.beat * Math.PI + i * 1.3) * (0.4 + k.energy) })
-    this.pads.forEach(([x, z, a, b, y], i) => { const e = i < 2 ? 0 : 0.06 * Math.sin(k.now * 0.8 + i), Y = G + y + e; this.pad.put(i * 2, x, Y, z, 0, 0, 0, a, 1, b); this.pad.put(i * 2 + 1, x, Y - 0.17, z, 0, 0.3, 0, a * 0.8, 1, b * 0.8) })
+    this.pads.forEach(([x, z, a, b, y], i) => { const e = i < 2 || i > 5 ? 0 : 0.06 * Math.sin(k.now * 0.8 + i), Y = G + y + e; this.pad.put(i * 2, x, Y, z, 0, 0, 0, a, 1, b); this.pad.put(i * 2 + 1, x, Y - 0.17, z, 0, 0.3, 0, a * 0.8, 1, b * 0.8) })
     this.pad.flush()
     // 小人：几个几个往外冒；热度高时来得也快，被抽得也快
     this.next -= dt
@@ -300,4 +304,41 @@ export class S11 extends Set {
     this.ringUp.update(dt)
   }
   private C = new THREE.Color()
+
+  private nips: { g: THREE.Group; f: THREE.Mesh; b: THREE.Mesh; man: THREE.Mesh; tag: THREE.Mesh; shut: number; to: number; t: number; x: number; y: number; z: number; s: number }[] = []; private nip = 0; private buddies!: Buddies; private toss!: Toss; private roast!: THREE.Mesh; private roastUp = 0; private plate!: THREE.Group
+  /** 吃饺子捏小人嘴：四张张着口的大饺子皮，小人刚探头，按中就「啪」地捏上 */
+  private makeNips() {
+    const prof: [number, number][] = [[0, 0], [0.6, 0], [0.93, 0.1], [1, 0.3], [0.88, 0.54], [0.56, 0.76], [0.24, 0.92], [0.1, 1.02], [0.085, 1.4], [0.07, 1.78], [0, 1.86]]
+    const half = (side: number) => {
+      const R = 30, m = prof.length, g = new THREE.BufferGeometry(), p: number[] = [], c: number[] = [], q: number[] = [], a0 = col('#f6ead0'), a1 = col('#fffaf0'), a2 = col('#c9ab80')
+      for (let r = 0; r <= R; r++) for (let i = 0; i < m; i++) { const s = ((r / R) * 2 - 1) * 0.999, a = Math.abs(s), [w, h] = prof[i], W = 0.2 * (1 - a ** 2.5) ** 0.62, H = 0.27 * (1 - a ** 3) ** 0.55, up = Math.max(0, h - 1); p.push(s * 0.5, Math.min(1, h) * H + up * 0.075 * (1 - a ** 8) ** 0.5 * (1 + 0.2 * Math.cos(s * Math.PI * 12.4)), side * (h > 1 ? w * 0.2 : w * Math.max(W, 0.012)) + Math.sin(s * Math.PI * 6.2) * 0.03 * up * (1 - a ** 4)); const k = a0.clone().lerp(h > 1 ? a1 : a2, h > 1 ? 0.8 : h > 0.7 && h < 1 ? 0.35 : 0); c.push(k.r, k.g, k.b); if (r < R && i < m - 1) { const n = r * m + i; if (side > 0) q.push(n, n + m, n + 1, n + 1, n + m, n + m + 1); else q.push(n, n + 1, n + m, n + 1, n + m + 1, n + m) } }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(q); g.computeVertexNormals(); return g
+    }
+    const skin = mat('#ffffff', { rough: 0.5, side: THREE.DoubleSide }); skin.vertexColors = true; skin.emissive = col('#5a4a34'); skin.emissiveIntensity = 0.35
+    // 剪纸小人：歪戴帽子，撇着嘴
+    const man = paint(256, 320, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#d62f22'; g.beginPath(); g.moveTo(58, 62); g.quadraticCurveTo(128, -14, 202, 54); g.lineTo(236, 66); g.lineTo(28, 78); g.closePath(); g.fill(); g.beginPath(); g.roundRect(66, 70, 126, 100, 34); g.fill(); g.beginPath(); g.moveTo(84, 166); g.lineTo(176, 166); g.lineTo(218, 316); g.lineTo(40, 316); g.closePath(); g.fill(); for (const s of [-1, 1]) { g.save(); g.translate(128 + s * 58, 190); g.rotate(s * -0.9); g.beginPath(); g.roundRect(-14, -86, 28, 92, 13); g.fill(); g.restore() }
+      g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(84, 104); g.lineTo(118, 116); g.lineTo(86, 122); g.fill(); g.beginPath(); g.moveTo(174, 102); g.lineTo(140, 116); g.lineTo(172, 122); g.fill(); g.lineWidth = 7; g.beginPath(); g.moveTo(104, 150); g.quadraticCurveTo(130, 134, 156, 150); g.stroke(); for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(92 - i * 9, 210 + i * 34); g.quadraticCurveTo(128, 226 + i * 34, 166 + i * 9, 210 + i * 34); g.quadraticCurveTo(128, 238 + i * 34, 92 - i * 9, 210 + i * 34); g.fill() } })
+    const tag = paint(256, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#d62f22'; g.beginPath(); g.roundRect(14, 12, w - 28, h - 24, 18); g.fill(); g.fillStyle = '#fff3d2'; g.font = fontAt('brush', 88); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ink('brush', '捏住'), w / 2, h / 2 + 5) })
+    for (const [x, y, z, s] of [[-2.3, 0.3, -2.5, 1.55], [2.35, 0.3, -2.5, 1.55], [-4.5, 0.75, -3.3, 1.8], [4.55, 0.75, -3.3, 1.8]]) {
+      const g = this.add(new THREE.Group(), x, y, z), f = mesh(half(1), skin), b = mesh(half(-1), skin), m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62).translate(0, 0.31, 0), new THREE.MeshStandardMaterial({ map: man, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8, emissive: '#d62f22', emissiveIntensity: 0.25 })), t = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.31), new THREE.MeshBasicMaterial({ map: tag, transparent: true, depthWrite: false, toneMapped: false }))
+      t.position.set(0, 0.62, 0.24); t.renderOrder = 4; g.add(f, b, m, t); g.scale.setScalar(s); g.rotation.set(0.12, -x * 0.07, 0); this.nips.push({ g, f, b, man: m, tag: t, shut: 0, to: 0, t: 9, x, y, z, s })
+    }
+    // 前头两朵云上：一盘饺子、一只鸡架
+    this.plate = this.add(new THREE.Group(), -2.9, G + 0.06, 1.0); this.plate.add(dish(plateGeo(), 1.35, { rough: 0.2 }), pile(dumpling(), 12, 0.36, 0.42)); const p = this.add(new THREE.Group(), 2.9, G + 0.06, 1.0); p.add(dish(plateGeo(), 1.35, { rough: 0.2 })); this.roast = dish(chickenRack({ fine: true }), 0.98, { rough: 0.26 }); p.add(this.roast)
+    this.buddies = this.add(new Buddies([{ x: -2.05, y: G + 0.05, z: 1.35, s: 0.4, yaw: 0.3 }, { x: -3.75, y: G + 0.05, z: 0.75, s: 0.4, yaw: 0.5 }, { x: 2.05, y: G + 0.05, z: 1.35, s: 0.4, yaw: -0.3 }, { x: 3.75, y: G + 0.05, z: 0.75, s: 0.4, yaw: -0.5 }])); this.toss = this.add(new Toss([[dumpling(), 0.36, 0.7], [chickenRack(), 0.44, 0.3]]))
+  }
+  private pinch(i: number) { const q = this.nips[i % this.nips.length]; q.to = 1; q.t = 0; this.scrap.burst(16, q.x, q.y + 0.6 * q.s, q.z + 0.3, { speed: 2.2, up: 2.6, life: 1.6, size: 0.9, spread: 0.6 }); this.bits.burst(18, q.x, q.y + 0.35 * q.s, q.z + 0.3, { speed: 3, up: 2.4, life: 0.5, size: 1, spread: 0.7 }) }
+  chorus() { for (let i = 0; i < 4; i++) this.pinch(i); for (const x of [-3.4, 0, 3.4]) this.strike(x, -5, 6, 0.2); this.toss.burst(32, 0, 0.5, -2.4, { speed: 4.4, up: 7, life: 2.3, spread: 3 }); this.buddies.cheer(1.6); for (const d of this.drums) d.v = 1.4 }
+  fever(l: number) { for (let i = 0; i < 4; i++) this.pinch(i); if (l >= 3) this.toss.rain(24) }
+  private pinchAll(k: Tick) {
+    this.buddies.step(k); this.roastUp = damp(this.roastUp, 0, 3.2, k.dt); this.roast.position.y = 0.06 + 0.05 * Math.abs(Math.sin(k.beat * Math.PI)) * k.energy + 0.8 * Math.sin(Math.PI * Math.min(1, this.roastUp)) ** 0.8; this.roast.rotation.set(0, -0.4 + this.roastUp * TAU, 0.1 * Math.sin(k.beat * Math.PI) * k.energy); this.plate.rotation.z = 0.05 * Math.sin(k.beat * Math.PI) * k.energy
+    this.nips.forEach((q, i) => {
+      q.t += k.dt; if (q.to && q.t > 1.15) q.to = 0; q.shut = damp(q.shut, q.to, q.to ? 34 : 5, k.dt)
+      const c = q.shut, open = (1 - c) * (1.02 + 0.1 * Math.sin(k.beat * Math.PI + i)), jolt = hitEnv(q.t, 7) * Math.sin(q.t * 46), side = Math.sin(k.beat * Math.PI + i * 1.6)
+      q.f.rotation.x = open; q.b.rotation.x = -open * 0.72; q.g.position.y = q.y + 0.1 * Math.abs(Math.sin(k.beat * Math.PI + i)) * (0.3 + k.energy) + 0.1 * jolt; q.g.rotation.z = 0.08 * side * k.energy + 0.16 * jolt * q.to
+      // 小人探头晃脑，被捏住了就瘪下去，只露个帽子尖乱蹬
+      q.man.position.set(0.05 * side, lerp(0.02, -0.2, c) + 0.05 * Math.abs(Math.sin(k.beat * Math.PI + i)) * (1 - c), 0.01); q.man.scale.set(1 + 0.12 * c, (1 - 0.24 * c) * (1 + 0.02 * jolt), 1); q.man.rotation.z = 0.16 * side * (1 - c) + 0.12 * c * Math.sin(k.now * 26)
+      const s = q.to || q.t < 1.4 ? back(clamp(q.t / 0.16), 2.4) * clamp((1.3 - q.t) * 5) : 0; q.tag.visible = s > 0.01; q.tag.scale.setScalar(Math.max(0.001, s)); q.tag.rotation.z = -0.12 + 0.05 * Math.sin(k.now * 9)
+    })
+  }
 }

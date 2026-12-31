@@ -3,8 +3,10 @@ import type { Judge } from '../../core/types'
 import type { Tick } from '../conductor'
 import { Drift, flame, flameOn, Spray } from '../fx'
 import { box, clamp, col, damp, flat, hitEnv, lerp, mat, mesh, NOISE, paint, place, rng, smooth, TAU, type Many } from '../kit'
+import { Buddies, chickenRack, dish, dumpling, pile, plateGeo, Toss } from '../food'
 import { heartGeo } from '../robot'
 import { Set, type Look } from '../set'
+import { Bits } from './parts'
 
 /** 爱情呦呦呦：半夜墙头上一排猫，大月亮，一堆等着点着的干柴火。
  *  每按中一次，墙上多画一道，五道凑一个「正」字 */
@@ -22,7 +24,8 @@ export class S09 extends Set {
     env: 0.4,
     grade: { exposure: 1.08, contrast: 1.08, sat: 1.0, lo: '#eef6ff', hi: '#fff6ea', bloom: 0.5, focus: 6.3, range: 3.2, blur: 0.7 },
     cam: { el: 0.07, dist: 7.4, y: 1.12, fov: 32 },
-    crew: ['#2b2630', '#e8dccb', '#b7673a', '#5b6670'],
+    crew: ['#2b2630', '#e8dccb', '#b7673a', '#5b6670'], floor: -0.27,
+    rig: { colors: ['#ffb469', '#8fd0ff', '#ff8a5a'], y: 6.4, z: -3.6, power: 0.3 },
     combo: { color: '#f6ead0', hot: '#ffb52e', at: [0, 1.75, -2.1], size: 0.15 },
     ring: '#ffb469',
     moves: { easy: ['paw', 'groove', 'step', 'twist', 'clap', 'shake'], hot: ['paw', 'spin', 'flower', 'jack', 'head', 'slide', 'pump'] },
@@ -37,8 +40,48 @@ export class S09 extends Set {
   private hearts!: Spray
   private meow = 9
   private B = new THREE.Matrix4()
+  private spits: THREE.Group[] = []; private lures: { g: THREE.Group; r: THREE.Mesh; x: number; up: number }[] = []; private kits: { g: THREE.Group; paw: THREE.Mesh; x: number; z: number; hop: number }[] = []; private ball!: THREE.Mesh; private buddies!: Buddies; private toss!: Toss; private sparks!: Spray; private meat!: THREE.Mesh; private turn = 0
+
+  /** 小猫：圆身子圆脑袋，坐着，右爪单独能抬 */
+  private kitty(fur: string, belly: string, s: number, x: number, z: number, yaw: number) {
+    const b = new Bits(), g = new THREE.Group(), S = new THREE.SphereGeometry(0.5, 20, 16)
+    b.put(S, fur, 0, 0.26, -0.03, -0.18, 0, 0, 0.42, 0.54, 0.42).put(S, belly, 0, 0.25, 0.06, -0.18, 0, 0, 0.3, 0.42, 0.34).put(S, fur, 0, 0.64, 0.05, 0, 0, 0, 0.46, 0.4, 0.4).put(S, belly, 0, 0.575, 0.19, 0, 0, 0, 0.2, 0.14, 0.14).put(new THREE.SphereGeometry(0.022, 8, 6), '#d8675a', 0, 0.615, 0.262)
+    for (const d of [-1, 1]) { b.put(new THREE.ConeGeometry(0.095, 0.19, 4), fur, d * 0.14, 0.84, 0.02, 0, Math.PI / 4, d * -0.24).put(new THREE.ConeGeometry(0.055, 0.12, 4), '#e79a8c', d * 0.138, 0.83, 0.05, 0.05, Math.PI / 4, d * -0.24).put(S, fur, d * 0.12, 0.06, 0.16, 0, 0, 0, 0.14, 0.11, 0.2).put(new THREE.SphereGeometry(0.052, 14, 10), '#dcff62', d * 0.09, 0.665, 0.215).put(new THREE.SphereGeometry(0.03, 10, 8), '#14110f', d * 0.09, 0.665, 0.25, 0, 0, 0, 0.6, 1.25, 0.6) }
+    const t = new THREE.CatmullRomCurve3([[0, 0.1, -0.2], [0.2, 0.08, -0.32], [0.36, 0.24, -0.3], [0.4, 0.46, -0.26]].map(p => new THREE.Vector3(...(p as [number, number, number])))); b.put(new THREE.TubeGeometry(t, 14, 0.045, 8), fur).put(new THREE.SphereGeometry(0.052, 10, 8), belly, 0.4, 0.48, -0.26)
+    const m = b.mesh({ rough: 0.9 }), paw = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 4, 10).translate(0, 0.1, 0), mat(belly, { rough: 0.9 }), 0.13, 0.32, 0.12); g.add(m, paw); g.position.set(x, -0.27, z); g.rotation.y = yaw; g.scale.setScalar(s); this.add(g); this.kits.push({ g, paw, x, z, hop: 9 }); return g
+  }
+  private yard() {
+    const wood = mat('#6d4427', { rough: 0.95 })
+    for (const s of [-1, 1]) {
+      const g = this.add(new THREE.Group(), s * 3.95, 1.0, -1.15); for (const q of [-1, 1]) { const p = mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.5, 8), wood, q * 0.95, -0.6, 0); p.rotation.z = q * 0.1; g.add(p) }
+      const spit = new THREE.Group(), bar = mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.2, 8), mat('#8d969c', { rough: 0.3, metal: 0.8 })); bar.rotation.z = Math.PI / 2; const r = dish(chickenRack({ fine: true }), 1.05, { rough: 0.24 }); r.position.set(0, -0.32, 0); spit.add(bar, r); g.add(spit); this.spits.push(spit)
+    }
+    // 两根钓竿从画外伸进来，吊着鸡架逗猫
+    for (const [x, s] of [[-2.55, -1], [2.75, 1]]) { const rod = new Bits().bar('#c79a55', [s * 7.8, 4.7, -1.6], [x, 3.75, -2.35], 0.032, 7).mesh({ rough: 0.7 }); this.add(rod); const g = this.add(new THREE.Group(), x, 3.75, -2.35), r = dish(chickenRack({ fine: true }), 0.66, { rough: 0.26 }); r.position.y = -1.35; r.rotation.set(0.2, 0, 0.25); g.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.1, 4), mat('#e9e2cf'), 0, -0.55, 0, false), r); this.lures.push({ g, r, x, up: 0 }) }
+    this.kitty('#e0843a', '#fff0d8', 0.86, -3.45, 0.75, 0.75); this.kitty('#4c5560', '#e8e4da', 0.82, -2.1, 1.1, -0.45); this.kitty('#231f26', '#f1e7d6', 0.88, 3.65, 0.7, -0.55)
+    this.ball = this.add(dish(dumpling({ fine: true }), 0.4)); const g = this.add(new THREE.Group(), 2.65, -0.27, 1.0); g.add(dish(plateGeo(), 1.15, { rough: 0.2 }), pile(dumpling(), 8, 0.3, 0.3)); this.meat = dish(chickenRack({ fine: true }), 0.7, { rough: 0.26 }); this.meat.position.set(0.1, 0.12, -0.05); this.meat.rotation.y = 0.4; g.add(this.meat)
+    this.buddies = this.add(new Buddies([{ x: 1.95, y: -0.27, z: 1.2, s: 0.38, yaw: -0.3 }, { x: 4.45, y: -0.27, z: 0.2, s: 0.42, yaw: -0.5 }]))
+    this.toss = this.add(new Toss([[dumpling(), 0.32, 0.6], [chickenRack(), 0.42, 0.4]], { floor: -0.25 })); this.sparks = this.add(new Spray(box(0.035, 0.035, 0.09, 0), '#ffa648', { n: 260, gravity: 1.5, drag: 0.8, spin: 8, glow: 5 }))
+  }
+  chorus() { this.want = 1.4; for (const c of this.cats) c.hop = -Math.abs(c.x) * 0.05; this.toss.burst(30, 0, 1.6, -2.6, { speed: 4, up: 6, life: 2.2, spread: 5 }); this.turn = 14; for (const q of this.kits) q.hop = 0; this.meow = 0 }
+  fever(l: number) { if (l >= 3) this.toss.rain(24); this.turn = 12; this.want = 1.3 }
+  private play(k: Tick) {
+    const b = k.beat; this.buddies.step(k); this.turn = damp(this.turn, 1.6 + 1.2 * k.energy, 1.6, k.dt)
+    this.spits.forEach((s, i) => { s.rotation.x += k.dt * this.turn * (i ? -1 : 1); s.position.y = 0.05 * k.kick * k.energy })
+    if (k.fever > 0.8 && Math.random() < k.dt * 14 * this.heat) this.sparks.burst(2, (Math.random() < 0.5 ? -1 : 1) * 3.95, 0.7, -1.1, { speed: 0.8, up: 2.6, life: 1.1, spread: 0.6 })
+    for (const q of this.lures) { q.up = damp(q.up, 0, 3, k.dt); q.g.rotation.z = (0.2 + 0.16 * k.energy) * Math.sin(b * Math.PI * 0.5 + q.x) + 0.3 * q.up * Math.sin(k.now * 9); q.g.rotation.x = 0.12 * Math.cos(b * Math.PI * 0.5 + q.x); q.r.rotation.y = 1.4 * Math.sin(b * Math.PI * 0.25 + q.x); q.r.position.y = -1.35 + 0.5 * q.up }
+    // 一拍一个来回，饺子在两只猫中间飞
+    const f = b - Math.floor(b), odd = Math.floor(b) % 2 !== 0, [A, B] = [this.kits[0], this.kits[1]], u = odd ? 1 - f : f
+    this.ball.position.set(lerp(A.x + 0.28, B.x - 0.24, u), 0.32 + (0.5 + 0.45 * k.energy) * 4 * f * (1 - f), lerp(A.z + 0.2, B.z + 0.15, u)); this.ball.rotation.set(f * TAU, b * 1.3, f * 3)
+    this.kits.forEach((q, i) => {
+      q.hop += k.dt; const mine = i < 2 ? (odd ? i === 1 : i === 0) : odd, h = mine ? hitEnv(f, 5) : 0, j = q.hop < 0.5 ? Math.sin((q.hop / 0.5) * Math.PI) : 0
+      q.g.position.y = -0.27 + 0.16 * h * (0.4 + k.energy) + 0.7 * j; q.g.rotation.z = 0.09 * Math.sin(b * Math.PI + i * 2) * k.energy; q.paw.rotation.set(-0.6 - 1.5 * h, 0, -0.35 - 0.6 * h); q.g.scale.y = q.g.scale.x * (1 + 0.1 * h - 0.07 * k.kick * (mine ? 0 : 1) + 0.12 * j)
+    })
+    this.meat.position.y = 0.12 + 0.06 * Math.abs(Math.sin(b * Math.PI)) * k.energy; this.meat.rotation.z = 0.1 * Math.sin(b * Math.PI)
+  }
 
   build() {
+    this.yard()
     const slate = mat('#3a4a58', { rough: 0.8 }), stone = mat('#8f9490', { rough: 0.9 })
     // 磨盘当舞台
     this.add(mesh(new THREE.CylinderGeometry(1.55, 1.62, 0.26, 72), stone, 0, -0.13, 0))
@@ -122,7 +165,9 @@ export class S09 extends Set {
   }
 
   hit(j: Judge, combo: number, k: Tick) {
-    if (j === 'miss') { this.want = Math.max(0.12, this.want - 0.3); if (this.marks.n) this.draw(0); return }
+    if (j === 'miss') { this.want = Math.max(0.12, this.want - 0.3); this.buddies.flop(); if (this.marks.n) this.draw(0); return }
+    this.buddies.cheer(1); this.turn = 9; for (const q of this.kits) if (Math.random() < 0.7) q.hop = 0
+    if (j === 'perfect') { const n = 3 + Math.min(7, combo / 3); this.toss.burst(n, -3.0, 0.2, 0.6, { speed: 1.7, up: 5.8 }); this.toss.burst(n, 2.8, 0.2, 0.7, { speed: 1.7, up: 5.8 }); for (const s of [-1, 1]) this.sparks.burst(16, s * 3.95, 0.8, -1.1, { speed: 1.8, up: 4, life: 1.1, spread: 0.6 }); const q = this.lures[combo % 2]; q.up = 1; for (const c of this.cats) if (Math.abs(c.x - q.x) < 1.6) c.hop = 0 }
     if (j === 'perfect' || j === 'great') {
       this.draw(this.marks.n + 1)
       this.want = Math.min(1.5, this.want + 0.12)
@@ -139,6 +184,7 @@ export class S09 extends Set {
     if (n === 'hug' || n === 'heartbeat') this.hearts.burst(18, 0, 1.2, -0.6, { speed: 1.4, up: 1.5, life: 2, size: 1 })
   }
   update(k: Tick) {
+    this.play(k)
     this.want = damp(this.want, 0.42 + k.fever * 0.17 + k.energy * 0.12, 0.35, k.dt)
     this.heat = damp(this.heat, this.want, 3, k.dt)
     this.fire.forEach((f, i) => flameOn(f, this.heat * (1 + 0.16 * k.kick) * (i % 2 ? 0.95 : 1)))

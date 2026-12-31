@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import { BLACK_CLOTH, floral, peony, RED_CLOTH } from '../cloth'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, dish, dumpling, pile, steam, stickyBun, Toss, Wok } from '../food'
 import { Drift, grain, halo, haloOn, Spray, SUN } from '../fx'
 import { back, box, clamp, col, damp, flat, hitEnv, lerp, mat, mesh, paint, place, rng, TAU, type Many } from '../kit'
 import { Set, type Look } from '../set'
@@ -40,10 +41,11 @@ export class S13 extends Set {
     env: 0.62,
     grade: { exposure: 1.02, contrast: 1.1, sat: 1.0, lo: '#fff2f0', bloom: 0.42, focus: 6.8, range: 3.6, blur: 0.6 },
     cam: { el: 0.12, dist: 7.3, y: 1.12, fov: 32 },
-    crew: ['#1f6b4a', '#e9d8bf', '#b3182f', '#d9a441'],
+    crew: ['#1f6b4a', '#e9d8bf', '#b3182f', '#d9a441'], floor: -0.36,
+    rig: { colors: ['#ffcf7a', '#ff6a7a', '#ffe9c0'], y: 6.8, z: -2.7, power: 0.36 },
     combo: { color: '#8f1026', hot: '#c20f2c', edge: '#fff0cc', at: [0, 1.62, -2.72], size: 0.15, shade: 0 },
     ring: '#ffcf7a',
-    moves: { easy: ['yangko', 'step', 'wave', 'groove', 'twist', 'clap'], hot: ['yangko', 'flower', 'spin', 'pump', 'jack', 'copter', 'shake', 'slide'] },
+    moves: { easy: ['yangko', 'step', 'wave', 'groove', 'twist', 'clap'], hot: ['yangko', 'flower', 'spin', 'guitar', 'pump', 'jack', 'copter', 'shake', 'slide', 'cossack'] },
   }
   private flowers: Flower[] = []
   private petal!: Many; private stamen!: Many; private leaf!: Many; private hank!: Many; private strip!: Many; private crate!: Many
@@ -60,8 +62,27 @@ export class S13 extends Set {
   private stripT = 9; private crateT = 99
   private tips: THREE.Mesh[] = []; private tipT = 9
   private B = new THREE.Matrix4()
+  private wok = new Wok(14); private buns = new THREE.Group(); private roast!: THREE.Mesh; private roastUp = 0; private buddies!: Buddies; private toss!: Toss; private amp = 0.4
+  /** 花布上支起大铁锅，对面一盘粘豆包和鸡架，都坐在布上，跟着浪起伏 */
+  private kitchen() {
+    this.wok.position.set(-2.95, -0.42, 0.4); this.wok.scale.setScalar(0.8); this.add(this.wok); this.drift(steam(-2.95, 0.25, 0.35, 1.3, 1.8, 32))
+    const red = new THREE.MeshPhysicalMaterial({ color: '#9c1624', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 }); this.buns.add(mesh(new THREE.CylinderGeometry(0.98, 0.86, 0.16, 48), red, 0, 0.08, 0)); const t = mesh(new THREE.TorusGeometry(0.97, 0.03, 8, 60), mat('#d9a441', { rough: 0.3, metal: 0.85 }), 0, 0.16, 0); t.rotation.x = Math.PI / 2; this.buns.add(t)
+    const p = pile(stickyBun(), 9, 0.46, 0.62, { y: 0.17 }); this.buns.add(p); this.roast = dish(chickenRack({ fine: true }), 0.92, { rough: 0.26 }); this.buns.add(this.roast); this.buns.position.set(3.0, -0.4, 0.7); this.add(this.buns)
+    this.buddies = this.add(new Buddies([{ x: -1.95, z: 1.2, s: 0.44, yaw: 0.3 }, { x: 1.95, z: 1.25, s: 0.44, yaw: -0.3 }, { x: 4.4, z: 0, s: 0.46, yaw: -0.5 }, { x: -4.6, z: 0.1, s: 0.46, yaw: 0.5 }]))
+    this.toss = this.add(new Toss([[dumpling(), 0.34, 0.6], [stickyBun(), 0.3, 0.18], [chickenRack(), 0.44, 0.22]], { floor: -0.36 }))
+  }
+  /** 这一处的花布现在鼓多高 */
+  private swell(x: number, z: number, b: number) { const r = Math.hypot(x, z - 2.5 + 2.5), q = clamp((r - 1.55) / 0.95); return Math.sin(TAU * (r * 0.42 - b)) * Math.exp(-Math.max(r - 1.7, 0) * 0.26) * q * q * (3 - 2 * q) * this.amp * 0.17 }
+  chorus() { this.wok.cheer(1.6, 5); this.silkWant = 1; this.gongT = 0; this.gongA = 1.5; this.buddies.cheer(1.7); this.toss.burst(30, 0, 0.6, -2.4, { speed: 4.2, up: 7, life: 2.3, spread: 3 }); this.bloomUp = 1 }
+  fever(l: number) { this.wok.cheer(1.3, 3); if (l >= 3) this.toss.rain(26) }
+  private cook(k: Tick) {
+    this.amp = damp(this.amp, 0.35 + 0.65 * k.energy + 0.1 * k.fever, 3, k.dt); this.wok.step(k); this.buddies.step(k)
+    this.wok.position.y = -0.42 + this.swell(-2.95, 0.4, k.beat) + 0.02; this.wok.rotation.z = 0.03 * Math.sin(k.beat * TAU) * this.amp; this.buns.position.y = -0.4 + this.swell(3.0, 0.7, k.beat); this.buns.rotation.z = -0.04 * Math.sin(k.beat * TAU) * this.amp; this.buddies.position.y = -0.38 + this.swell(2.6, 1, k.beat)
+    this.roastUp = damp(this.roastUp, 0, 3.2, k.dt); this.roast.position.y = 0.42 + 0.05 * Math.abs(Math.sin(k.beat * Math.PI)) * k.energy + 0.8 * Math.sin(Math.PI * Math.min(1, this.roastUp)) ** 0.8; this.roast.rotation.set(0, -0.4 + this.roastUp * TAU, 0.1 * Math.sin(k.beat * Math.PI) * k.energy)
+  }
 
   build() {
+    this.kitchen()
     const gl = this.st.gl.renderer, noise = grain(gl)
     // 花布地面
     const fm = new THREE.MeshStandardMaterial({ map: floral(RED_CLOTH, 2048, [5, 3.7]), roughness: 0.82, color: '#e9d6d2' })
@@ -134,11 +155,13 @@ vec3 c=mix(a,trim,smoothstep(.42,.45,abs(v_.y-.5)));vec3 r=c*(uKey*(max(d,0.)*.8
   }
   private pinks = ['#e2486e', '#ff9db2', '#ffe3dc', '#f2b63c'].map(col)
   hit(j: Judge, combo: number) {
-    if (j === 'miss') { this.bloomUp = -0.35; this.silkWant = 0.12; return }
+    if (j === 'miss') { this.bloomUp = -0.35; this.silkWant = 0.12; this.buddies.flop(); return }
+    this.buddies.cheer(1.1); this.roastUp = 1; this.wok.cheer(j === 'perfect' ? 1 : 0.5, 0.9); if (j === 'perfect') { const n = 3 + Math.min(7, combo / 3); this.toss.burst(n, -3.0, 0.4, 0.4, { speed: 1.7, up: 6.4 }); this.toss.burst(n, 2.9, 0.2, 0.6, { speed: 1.7, up: 6 }) }
     this.gongT = 0; this.gongA = j === 'perfect' ? 1 : 0.35
     if (j === 'perfect') { this.bloomUp = Math.min(1, this.bloomUp + 0.25); this.burst.burst(26 + Math.min(70, combo * 4), 0, 0.5, -0.4, { speed: 3.4, up: 4.6, life: 2.6, size: 1.2, colors: this.pinks }); if (combo % 4 === 0) this.coins.burst(40, 0, 1.8, -3.1, { speed: 3, up: 3.4, life: 1.8, size: 1.1 }) }
   }
   cue(n: string) {
+    if (n === 'wok') this.wok.cheer(1.8, 6)
     if (n === 'cloth') { this.silkWant = 1; this.silk.forEach(u => (u.grow.value = 0.08)) }
     if (n === 'shaman' || n === 'summon') this.stripT = 0
     if (n === 'boxes' || n === 'array') this.crateT = 0
@@ -148,7 +171,7 @@ vec3 c=mix(a,trim,smoothstep(.42,.45,abs(v_.y-.5)));vec3 r=c*(uKey*(max(d,0.)*.8
     if (n === 'swing') this.silkWant = Math.max(this.silkWant, 0.75)
   }
   update(k: Tick) {
-    const b = k.beat, B = this.B
+    const b = k.beat, B = this.B; this.cook(k)
     if (this.cloth) { this.cloth.b.value = b; this.cloth.a.value = damp(this.cloth.a.value as number, 0.35 + 0.65 * k.energy + 0.2 * k.fever * 0.5, 3, k.dt) }
     this.pad.scale.set(1 + 0.012 * k.kick, 1 - 0.09 * k.kick * (0.4 + k.energy), 1 + 0.012 * k.kick)
     // 锣

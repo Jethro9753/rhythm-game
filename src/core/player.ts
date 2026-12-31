@@ -1,6 +1,7 @@
-import type { Fx, Library, PlayOptions, Player, Song } from './types'
-import { makeFx } from './fx'
+import type { Caller, Fx, Library, PlayOptions, Player, Song } from './types'
+import { makeFx, makeRoom } from './fx'
 import { makeSync } from './sync'
+import { makeVoice } from './voice'
 
 /** 给声卡留一点准备时间，保证第一下准点 */
 const AHEAD = 0.06
@@ -15,6 +16,7 @@ interface Voice { source: AudioBufferSourceNode; gain: GainNode }
 export function makePlayer(library: Library): Player {
   const sync = makeSync()
   const volume = { music: 0.8, fx: 0.8 }
+  let caller: Caller = 'm'
   let nodes: ReturnType<typeof wire> | undefined
   let loaded: { song: Song; buffer: AudioBuffer } | undefined
   let request = 0 // 只有最后一次 play 算数
@@ -29,13 +31,13 @@ export function makePlayer(library: Library): Player {
 
   function wire() {
     const ctx = new AudioContext({ latencyHint: 'interactive' })
-    const master = ctx.createWaveShaper(), music = ctx.createGain(), muffler = ctx.createBiquadFilter(), fxBus = ctx.createGain()
+    const master = ctx.createWaveShaper(), music = ctx.createGain(), muffler = ctx.createBiquadFilter(), dip = ctx.createGain(), fxBus = ctx.createGain()
     master.curve = softLimit()
     master.connect(ctx.destination)
     muffler.type = 'lowpass'
     muffler.frequency.value = OPEN
     muffler.Q.value = 0.5
-    muffler.connect(music).connect(master)
+    muffler.connect(dip).connect(music).connect(master)
     fxBus.connect(master)
     music.gain.value = volume.music * HEADROOM
     fxBus.gain.value = volume.fx * HEADROOM
@@ -44,7 +46,9 @@ export function makePlayer(library: Library): Player {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && playing && ctx.state !== 'running') void ctx.resume().catch(() => {})
     })
-    return { ctx, music, muffler, fxBus, fx: makeFx(ctx, fxBus, () => loaded?.song ?? { tonic: 0, minor: false }) }
+    const room = makeRoom(ctx, fxBus), voice = makeVoice(ctx, fxBus, room)
+    voice.set(caller)
+    return { ctx, music, muffler, dip, fxBus, voice, fx: makeFx(ctx, fxBus, () => loaded?.song ?? { tonic: 0, minor: false }, voice, room) }
   }
   const audio = () => (nodes ??= wire())
 
@@ -183,6 +187,18 @@ export function makePlayer(library: Library): Player {
       }
     },
 
+    duck(depth, secs) {
+      if (!nodes) return
+      const g = nodes.dip.gain, now = nodes.ctx.currentTime
+      g.cancelScheduledValues(now)
+      g.setValueAtTime(g.value, now)
+      g.linearRampToValueAtTime(1 - depth, now + 0.012)
+      g.setValueAtTime(1 - depth, now + secs * 0.6)
+      g.linearRampToValueAtTime(1, now + secs)
+    },
+
+    setCaller(who) { caller = who; nodes?.voice.set(who) },
+
     setVolume(v) {
       Object.assign(volume, v)
       if (!nodes) return
@@ -191,7 +207,7 @@ export function makePlayer(library: Library): Player {
       nodes.fxBus.gain.setTargetAtTime(volume.fx * HEADROOM, now, 0.02)
     },
 
-    fx: { key: fx('key'), wrong: fx('wrong'), hit: fx('hit'), count: fx('count'), ui: fx('ui') },
+    fx: { key: fx('key'), wrong: fx('wrong'), hit: fx('hit'), count: fx('count'), ui: fx('ui'), rise: fx('rise'), heat: fx('heat'), got: fx('got'), say: fx('say'), chant: fx('chant') },
   }
 }
 

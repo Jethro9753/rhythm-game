@@ -117,7 +117,19 @@ export interface Fx {
   hit(judge: Judge, combo: number): void
   count(n: 3 | 2 | 1 | 0): void
   ui(kind: 'move' | 'ok' | 'back'): void
+  /** 一排按完了，离拍空格还有 secs 秒：一口气往上提 */
+  rise(secs: number): void
+  /** 热度升到第几级 */
+  heat(level: number): void
+  /** 饺子、鸡架落进兜里 */
+  got(kind: 'dumpling' | 'rack'): void
+  /** 喊一句。写的是什么就喊什么，标点不算；没录过这句就不出声 */
+  say(words: string, lift?: number): void
+  /** 人群齐喊一声「嘿」，再过 delay 秒出声 */
+  chant(delay: number): void
 }
+/** 谁来喊：大哥、老妹儿、不喊 */
+export type Caller = 'm' | 'f' | 'off'
 
 export interface Player {
   /** 必须在用户点击或按键的回调里先调一次，浏览器才允许出声 */
@@ -131,7 +143,10 @@ export interface Player {
   time(perf?: number): number
   /** 0 清楚，1 发闷。失误时闷一下 */
   muffle(amount: number): void
+  /** 音乐让一让：先压下去 depth（0..1），再用 secs 秒回来，好让那一下听得清 */
+  duck(depth: number, secs: number): void
   setVolume(v: { music?: number; fx?: number }): void
+  setCaller(who: Caller): void
   readonly fx: Fx
 }
 
@@ -158,6 +173,7 @@ export interface Settings {
   /** 0..1 */
   fx: number
   quality: 'auto' | 'high' | 'low'
+  voice: Caller
   /** 少闪一点 */
   calm: boolean
 }

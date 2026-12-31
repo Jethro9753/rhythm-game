@@ -25,9 +25,15 @@ export interface Look {
   /** 反射的强弱 */
   env?: number
   grade?: Partial<Omit<Grade, 'lo' | 'hi'>> & { lo?: Hex; hi?: Hex }
-  cam?: { az?: number; el?: number; dist?: number; y?: number; fov?: number }
-  /** 伴舞穿什么色 */
+  /** low：镜头最低能压到多少（弧度），前头有草有栏杆挡着的场子别太低 */
+  cam?: { az?: number; el?: number; dist?: number; y?: number; fov?: number; low?: number }
+  /** 头顶六道光柱的颜色，热度够了才开。亮堂的场子不要给 */
+  rig?: { colors: Hex[]; y?: number; z?: number; power?: number }
+  /** 伴舞穿什么色、站的地面比台子低多少 */
   crew?: Hex[]
+  floor?: number
+  /** 伴舞往两边再让开多少，台子大的场子用 */
+  spread?: number
   /** 连击大字：刚开始的颜色、连高了的颜色、描边、放哪、每格多大、背后压多暗（亮堂的场子给 0） */
   combo?: { color: Hex; hot?: Hex; edge?: Hex; at?: V3; size?: number; shade?: number }
   /** 地面光环 */
@@ -54,6 +60,8 @@ export abstract class Set {
   cue(_name: string, _k: Tick): void {}
   hit(_j: Judge, _combo: number, _k: Tick): void {}
   fever(_level: number, _k: Tick): void {}
+  /** 副歌一进来，来个大动静 */
+  chorus(_k: Tick): void {}
 
   add<T extends THREE.Object3D>(o: T, x = 0, y = 0, z = 0): T { if (x || y || z) o.position.set(x, y, z); this.root.add(o); return o }
   many(g: THREE.BufferGeometry, m: THREE.Material, n: number, shadow = true) { return this.add(new Many(g, m, n, shadow)) }

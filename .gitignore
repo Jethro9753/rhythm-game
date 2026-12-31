@@ -10,4 +10,6 @@ dist/
 *.mp4
 *.wav
 *.flac
+# 喊声是自己合成的，可以公开
+!src/data/voice-*.mp3
 shots/

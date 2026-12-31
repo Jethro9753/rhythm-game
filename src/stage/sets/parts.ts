@@ -1,19 +1,23 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SUN } from '../fx'
-import { col, mat, NOISE, type Hex, type MatOptions } from '../kit'
+import { box, col, mat, NOISE, type Hex, type MatOptions } from '../kit'
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3()
 
 /** 把很多不动的小东西拼成一个模型，一次画完。每件自己一个颜色 */
 export class Bits {
   private list: THREE.BufferGeometry[] = []
-  put(g: THREE.BufferGeometry, color: Hex, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
-    const q = g.index ? g.toNonIndexed() : g.clone(), n = q.attributes.position.count, c = col(color), a = new Float32Array(n * 3)
-    for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k)
+  /** color 给 null 就用模型自己带的颜色 */
+  put(g: THREE.BufferGeometry, color: Hex | null, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+    const q = g.index ? g.toNonIndexed() : g.clone(), n = q.attributes.position.count
+    for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', color === null ? 'color' : ''].includes(k)) q.deleteAttribute(k)
     q.morphAttributes = {}
-    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3)
-    q.setAttribute('color', new THREE.BufferAttribute(a, 3))
+    if (color !== null) {
+      const c = col(color), a = new Float32Array(n * 3)
+      for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3)
+      q.setAttribute('color', new THREE.BufferAttribute(a, 3))
+    }
     q.applyMatrix4(M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz)))
     q.userData = {}
     this.list.push(q)
@@ -94,6 +98,34 @@ export class Smoke extends THREE.Mesh {
   }
 }
 const V = new THREE.Vector3()
+
+/** 双卡录音机：两个喇叭跟着鼓点往外顶，中间一排灯跟着音量跳 */
+export class Boombox extends THREE.Group {
+  private cones: THREE.Mesh[] = []
+  private bars: THREE.InstancedMesh
+  constructor(body: Hex = '#a8221c', trim: Hex = '#d9d4c8') {
+    super()
+    const b = new Bits(), W = 1.7, H = 0.86, D = 0.42, tube = (x: number) => b.put(new THREE.TorusGeometry(0.29, 0.03, 10, 36), trim, x, 0.41, D / 2 + 0.01)
+    b.put(box(W, H, D, 0.06, 3), body, 0, H / 2, 0).put(box(W * 0.985, 0.17, 0.03, 0.012), '#1b1716', 0, H - 0.12, D / 2 + 0.004).put(box(0.44, 0.3, 0.03, 0.02), '#241f1d', 0, 0.3, D / 2 + 0.006)
+    tube(-0.52); tube(0.52)
+    for (const x of [-0.11, 0.11]) b.put(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 14), '#cfc8b8', x, 0.32, D / 2 + 0.026, Math.PI / 2)
+    for (let i = 0; i < 6; i++) b.put(box(0.1, 0.035, 0.05, 0.01), i === 1 ? '#e0452a' : trim, -0.28 + i * 0.112, H + 0.015, 0.1)
+    for (const x of [-0.6, 0.6]) b.bar(trim, [x, H - 0.05, 0], [x, H + 0.2, 0], 0.022, 8)
+    b.bar(trim, [-0.61, H + 0.2, 0], [0.61, H + 0.2, 0], 0.03, 8).bar('#cfd3d4', [0.68, H, -0.12], [1.02, H + 0.72, -0.2], 0.009, 5)
+    this.add(b.mesh({ rough: 0.42 }))
+    const cone = lathe([[0, 0.05], [0.09, 0.045], [0.1, 0.0], [0.24, 0.085], [0.265, 0.075]], 30); cone.rotateX(Math.PI / 2)
+    for (const x of [-0.52, 0.52]) { const c = new THREE.Mesh(cone, mat('#2a2524', { rough: 0.7, side: THREE.DoubleSide })); c.position.set(x, 0.41, D / 2 - 0.03); this.cones.push(c); this.add(c) }
+    this.bars = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.05, 0.022), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), 60); this.bars.frustumCulled = false; this.add(this.bars)
+    for (let i = 0; i < 60; i++) { this.bars.setMatrixAt(i, M.makeTranslation(-0.66 + (i % 20) * 0.0695, H - 0.165 + Math.floor(i / 20) * 0.036, D / 2 + 0.022)); this.bars.setColorAt(i, col('#ffffff')) }
+  }
+  step(low: number, mid: number, high: number, kick: number) {
+    for (const c of this.cones) { c.position.z = 0.18 + 0.075 * Math.max(low, kick * 0.8); c.scale.setScalar(1 + 0.05 * kick) }
+    for (let i = 0; i < 60; i++) { const x = i % 20, y = Math.floor(i / 20), v = x < 7 ? low : x < 14 ? mid : high, on = v * (0.75 + 0.25 * Math.sin(x * 5.1 + kick * 3)) > (y + 0.5) / 3.2; this.bars.setColorAt(i, C.set(on ? (y === 2 ? '#ff4a2a' : y === 1 ? '#ffc23a' : '#6fe07a') : '#1e2a20').multiplyScalar(on ? 1.7 : 1)) }
+    this.bars.instanceColor!.needsUpdate = true
+    this.scale.set(1 + 0.02 * kick, 1 - 0.035 * kick, 1)
+  }
+}
+const C = new THREE.Color()
 
 /** 从 0 走到 1 再回到 0 的一段戏：go() 开始，每帧 step()，v 是现在有多强 */
 export class Beat {

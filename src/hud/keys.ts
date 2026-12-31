@@ -4,6 +4,7 @@ import { timeAt } from '../core/clock'
 import type { Game, GameEvent, Judge, Song, Turn } from '../core/types'
 import type { Gl } from '../stage/gl'
 import { back, clamp, col, damp, fontAt, hitEnv, ink, Many, paint, type Hex } from '../stage/kit'
+import { Party } from './party'
 
 /** 键帽：四边往里收、顶面微微凹下去 */
 function capGeo(w: number, d: number, h: number, taper = 0.1) {
@@ -64,6 +65,7 @@ export class Keys {
   private dim = 1
   private label!: THREE.MeshBasicMaterial
   visible = false
+  readonly party = new Party()
 
   constructor(gl: Gl) {
     const pm = new THREE.PMREMGenerator(gl.renderer)
@@ -121,6 +123,7 @@ void main(){
     const lm = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.3225), this.label); lm.rotation.x = -0.25; lm.position.set(0, 0.17, 0.5); lm.renderOrder = 3; this.bar.add(lm)
     this.board.add(this.bar)
     this.bar.position.set(0, 0, 1.0)
+    this.scene.add(this.party.root)
   }
 
   /** 强调色，外加键帽的底色和箭头色 */
@@ -128,11 +131,12 @@ void main(){
     this.accent.set(c)
     // 太浅的颜色压深一点，按过的键才认得出来
     const q = this.accent.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace); this.accent.setHSL(q.h, Math.max(q.s, 0.82), Math.min(q.l, 0.6), THREE.SRGBColorSpace)
+    this.party.theme(this.accent)
     IVORY.set(k.base ?? '#f3eee2'); INK.set(k.ink ?? '#26221f'); this.dim = k.dim ?? 1
     PALE.copy(INK).lerp(IVORY, 0.25); this.label.color.copy(PALE)
   }
-  resize(w: number, h: number) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.scaleK = Math.min(1, (w / h) / 1.45) }
-  reset() { for (const k of this.keys) { k.on = false; k.s = 0; k.dead = -1 } this.live = []; this.turn = null; this.show = 0; this.hitAt = 9; this.track.uniforms.froze.value.set(-1, 0) }
+  resize(w: number, h: number) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.scaleK = Math.min(1, (w / h) / 1.45); this.party.wide = (VIEW * w) / h; this.party.bag.set((VIEW * w) / h / 2 - 1.3, 3.35) }
+  reset() { for (const k of this.keys) { k.on = false; k.s = 0; k.dead = -1 } this.live = []; this.turn = null; this.show = 0; this.hitAt = 9; this.track.uniforms.froze.value.set(-1, 0); this.party.reset() }
 
   private lay(t: Turn) {
     this.turn = t; this.live = []
@@ -146,6 +150,7 @@ void main(){
   }
 
   on(e: GameEvent, song: Song) {
+    this.party.on(e, (TARGET - 0.5) * BAR * this.scaleK, -3.05)
     if (e.type === 'turn') this.lay(e.turn)
     if (e.type === 'key') {
       if (e.ok) { const k = this.live[e.index]; if (k) { k.done = true; k.press = 1.25 } if (e.done) this.barAt.glow = 1 } else {
@@ -189,6 +194,7 @@ void main(){
     this.bar.position.y = -0.26 * clamp(this.barAt.press) + 0.015 * kick
     this.bar.material.emissive.copy(this.accent).multiplyScalar(0.5 * (u.ready.value as number) * (0.35 + 0.65 * kick) + 0.9 * (u.flash.value as number))
     this.bar.material.color.copy(IVORY)
+    this.party.tick(dt, kick, this.now)
     // 键帽
     let next = this.live.findIndex(k => !k.done)
     this.keys.forEach((k, i) => {

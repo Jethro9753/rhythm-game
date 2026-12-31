@@ -52,14 +52,17 @@ export class Spray extends THREE.Mesh {
     const g = new THREE.InstancedBufferGeometry()
     g.index = geo.index
     for (const k of ['position', 'normal', 'uv']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k])
+    // 模型自己带颜色的，按它的颜色画
+    const own = !!geo.attributes.color
+    if (own) g.setAttribute('aTone', geo.attributes.color)
     g.instanceCount = n
     const mk = (k: string, s: number) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); return b }
     const a = [mk('aPos', 3), mk('aVel', 3), mk('aT', 4), mk('aCol', 3)]
     a[2].array.fill(-1e4)
     const m = new THREE.ShaderMaterial({
       uniforms: { ...SUN, color: { value: col(color) }, map: { value: o.map ?? null }, k: { value: new THREE.Vector4(o.gravity ?? 6, o.drag ?? 0.6, o.spin ?? 6, o.floor ?? -1e3) }, e: { value: new THREE.Vector2(o.glow ?? 0, o.flutter ?? 0) }, shine: { value: o.shine ?? 0 } },
-      vertexShader: LIT_HEAD + ROT + /* glsl */ `attribute vec3 aPos,aVel,aCol;attribute vec4 aT;uniform vec4 k,uBoard;uniform float uBoardAt;uniform vec2 e;varying vec3 vn_,vc,vw;varying vec2 vu;varying float vz,va;
-void main(){float t=uTime-aT.x,l=t/aT.y;vu=uv;vc=aCol;va=1.;
+      vertexShader: LIT_HEAD + ROT + /* glsl */ `attribute vec3 aPos,aVel,aCol${own ? ',aTone' : ''};attribute vec4 aT;uniform vec4 k,uBoard;uniform float uBoardAt;uniform vec2 e;varying vec3 vn_,vc,vw;varying vec2 vu;varying float vz,va;
+void main(){float t=uTime-aT.x,l=t/aT.y;vu=uv;vc=aCol${own ? '*aTone' : ''};va=1.;
  if(t<0.||l>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  float d=max(k.y,.001);vec3 p=aPos+aVel*(1.-exp(-d*t))/d;p.y-=.5*k.x*t*t/(1.+d*t*.6);
  p.x+=sin(t*3.+aT.w*20.)*e.y*min(t,1.);p.z+=cos(t*2.3+aT.w*33.)*e.y*min(t,1.);

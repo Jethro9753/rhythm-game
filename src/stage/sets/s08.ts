@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, dip, dish, dumpling, leek, pile, plateGeo, porkSlice, sausage, steam, tanghulu, Toss, Wok } from '../food'
 import { Drift, halo, haloOn, LIT_HEAD, Rings, Spray, SUN } from '../fx'
 import { back, box, clamp, col, damp, fontAt, hitEnv, ink, inOut, lerp, mat, mesh, NOISE, out, paint, rng, smooth, TAU, type Many } from '../kit'
 import { heartGeo } from '../robot'
@@ -39,7 +40,7 @@ export class S08 extends Set {
     crew: ['#c8342c', '#f0e6d2', '#3f8f6a', '#e8a9a0'],
     combo: { color: '#fffaf0', hot: '#ee2a18', at: [0, 1.75, -2.2], size: 0.15, shade: 0 },
     ring: '#ffd877',
-    moves: { easy: ['groove', 'step', 'wave', 'clap', 'twist', 'march'], hot: ['flower', 'jack', 'spin', 'pump', 'run', 'copter'] },
+    moves: { easy: ['groove', 'step', 'wave', 'clap', 'twist', 'march'], hot: ['flower', 'guitar', 'jack', 'spin', 'cossack', 'pump', 'run', 'copter', 'yangko'] },
   }
   private wheel = new THREE.Group()
   private rice!: THREE.ShaderMaterial
@@ -68,6 +69,29 @@ export class S08 extends Set {
   private birds: { x: number; y: number; z: number; vx: number; vy: number; t: number }[] = []
   private wing!: Many
   private hush = 0
+  private wok = new Wok(14, { brick: ['#a5503f', '#94442f', '#b8604c', '#8a3f2e'] }); private plates: THREE.Group[] = []; private plateUp = [0, 0, 0, 0, 0]; private buddies!: Buddies; private toss!: Toss; private hulu = new THREE.Group()
+  /** 左前一口大铁锅煮饺子；右前炕桌上一桌菜：鸡架、锅包肉、红肠、大葱蘸酱；后头一根糖葫芦靶子 */
+  private makeFeast() {
+    this.wok.position.set(-2.95, G, 0.45); this.wok.scale.setScalar(0.82); this.add(this.wok); this.drift(steam(-2.95, 0.45, 0.4, 1.3, 2.0, 30))
+    const t = this.add(new THREE.Group(), 2.8, G, 0.72), b = new Bits(); t.rotation.y = -0.24; t.scale.setScalar(0.88); b.put(box(2.3, 0.09, 1.25, 0.04, 2), '#8a3a22', 0, 0.3, 0).put(box(2.1, 0.1, 1.05, 0.02), '#5e2414', 0, 0.22, 0); for (const x of [-0.95, 0.95]) for (const z of [-0.45, 0.45]) b.put(box(0.12, 0.26, 0.12, 0.03), '#5e2414', x, 0.12, z); t.add(b.mesh({ rough: 0.35 }))
+    const put = (x: number, z: number, s: number, ...o: THREE.Object3D[]) => { const g = new THREE.Group(); g.add(dish(plateGeo(), s, { rough: 0.2 }), ...o); g.position.set(x, 0.345, z); t.add(g); this.plates.push(g) }
+    const r = dish(chickenRack({ fine: true }), 0.82, { rough: 0.26 }); r.position.y = 0.05; r.rotation.y = 0.5; put(-0.52, -0.12, 1.15, r)
+    const p = pile(porkSlice(), 8, 0.36, 0.2); (p.material as THREE.MeshStandardMaterial).roughness = 0.2; put(0.55, -0.2, 0.95, p)
+    const s = new THREE.Group(); for (let i = 0; i < 3; i++) { const q = dish(sausage(), 0.62, { rough: 0.3 }); q.position.set(0, 0.05 + (i === 2 ? 0.1 : 0), (i - 0.5) * 0.14 * (i === 2 ? 0 : 1)); q.rotation.y = 0.2; s.add(q) } put(0.02, 0.36, 0.72, s)
+    const l = new THREE.Group(); for (let i = 0; i < 4; i++) { const q = dish(leek(), 0.74); q.position.set(0, 0.05 + (i > 2 ? 0.06 : 0), (i % 3 - 1) * 0.09); q.rotation.y = 0.5 + i * 0.08; l.add(q) } const d = dish(dip(), 0.42, { rough: 0.15 }); d.position.set(0.12, 0.03, 0.3); l.add(d); put(0.82, 0.32, 0.72, l)
+    this.drift(steam(2.8, 0.35, 0.6, 1.5, 1.4, 18))
+    // 糖葫芦靶子：一根杆，草把上插满
+    const h = new Bits(); h.bar('#8a6238', [0, 0, 0], [0, 1.7, 0], 0.04, 8).put(new THREE.CylinderGeometry(0.17, 0.2, 0.86, 18), '#d8b25e', 0, 1.55, 0); for (let i = 0; i < 5; i++) h.put(new THREE.TorusGeometry(0.19, 0.014, 6, 22), '#a87c34', 0, 1.2 + i * 0.17, 0, Math.PI / 2)
+    for (let i = 0; i < 22; i++) { const a = i * 2.4, y = 1.18 + (i / 22) * 0.78, e = 0.75; h.put(tanghulu(), null, Math.sin(a) * 0.36, y + 0.2, Math.cos(a) * 0.36, 0, a - Math.PI / 2, e, 0.56) } this.hulu.add(h.mesh({ rough: 0.22 })); this.hulu.position.set(4.75, G, -0.2); this.add(this.hulu)
+    this.buddies = this.add(new Buddies([{ x: -1.9, y: G, z: 1.3, s: 0.44, yaw: 0.3 }, { x: 1.85, y: G, z: 1.35, s: 0.42, yaw: -0.3 }, { x: -4.5, y: G, z: 0.1, s: 0.48, yaw: 0.5 }])); this.toss = this.add(new Toss([[dumpling(), 0.34, 0.5], [chickenRack(), 0.44, 0.26], [porkSlice(), 0.3, 0.14], [tanghulu(), 0.6, 0.1]], { floor: G }))
+  }
+  chorus() { this.wok.cheer(1.7, 6); this.plateUp.fill(1); this.buddies.cheer(1.7); this.toss.burst(34, 0, 0.5, -2.2, { speed: 4.4, up: 7, life: 2.3, spread: 3 }); this.ribbon(40); this.wave = 0 }
+  fever(l: number) { this.wok.cheer(1.3, 3); if (l >= 3) this.toss.rain(26) }
+  private feast(k: Tick, food: number) {
+    if (food > 0.3) this.wok.cheer(0, 0.4)
+    this.wok.step(k); this.buddies.step(k); this.hulu.rotation.z = (0.05 + 0.07 * k.energy) * Math.sin(k.beat * Math.PI * 0.5); this.hulu.rotation.y = 0.5 * k.beat * 0.4
+    this.plates.forEach((p, i) => { this.plateUp[i] = damp(this.plateUp[i], 0, 3.2, k.dt); const f = Math.max(0, Math.sin(k.beat * Math.PI - i * 0.8)); p.position.y = 0.345 + 0.09 * f * k.energy + 0.55 * Math.sin(Math.PI * Math.min(1, this.plateUp[i])) ** 0.8 + 0.3 * food * Math.abs(Math.sin(k.beat * Math.PI + i)); p.rotation.y = this.plateUp[i] * TAU; p.rotation.z = 0.06 * Math.sin(k.beat * Math.PI + i) * k.energy })
+  }
   private ripe = 0
   private wave = 9
   private c = [new THREE.Color(), new THREE.Color(), new THREE.Color()]
@@ -77,6 +101,7 @@ export class S08 extends Set {
   }
 
   build() {
+    this.makeFeast()
     this.add(this.wheel)
     this.makeLand(); this.makeSky(); this.makeAutumn(); this.makeVillage(); this.makeProps()
     this.grain = this.add(new Spray(new THREE.SphereGeometry(0.03, 6, 5), '#ffd257', { n: 420, gravity: 5.5, drag: 0.7, glow: 0.5, floor: G + 0.02 }))
@@ -283,7 +308,9 @@ void main(){vec4 o=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float h=fract(si
 
   private night(k: Tick) { return smooth(NIGHT[0], NIGHT[1], k.beat) }
   hit(j: Judge, combo: number, k: Tick) {
-    if (j === 'miss') { this.hush = 1; return }
+    if (j === 'miss') { this.hush = 1; this.buddies.flop(); return }
+    if (j !== 'bad') { this.buddies.cheer(1.1); this.wok.cheer(j === 'perfect' ? 1 : 0.5, 0.9); this.plateUp[combo % 4] = 1; this.plateUp[(combo + 2) % 4] = 1 }
+    if (j === 'perfect') { const n = 3 + Math.min(7, combo / 3); this.toss.burst(n, -2.8, 0.5, 0.5, { speed: 1.7, up: 6.2 }); this.toss.burst(n, 2.9, 0.4, 0.6, { speed: 1.7, up: 5.8 }) }
     if (j !== 'perfect') return
     this.wave = 0
     const n = this.night(k), w = smooth(WIN[0], WIN[1], k.beat), big = Math.min(1, combo / 24)
@@ -310,6 +337,7 @@ void main(){vec4 o=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float h=fract(si
     const st = this.st, dt = k.dt, v: Record<string, number> = {}
     st.crew.root.position.y = G
     for (const q in this.b) v[q] = this.b[q].step(dt)
+    this.feast(k, Math.max(v.food, v.kang))
     this.wave += dt; this.hush = damp(this.hush, 0, 0.7, dt)
     const w = smooth(WIN[0], WIN[1], k.beat), n = smooth(NIGHT[0], NIGHT[1], k.beat), hush = this.hush
     if (v.yangko > 0 || n > 0.5) this.root.userData.crew = 8; else delete this.root.userData.crew

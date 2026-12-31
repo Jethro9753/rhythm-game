@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, dish, dumpling, pile, plateGeo, steam, Steamer, Toss } from '../food'
 import { beam, beamOn, Drift, halo, haloOn, Spray } from '../fx'
 import { back, box, clamp, col, damp, flat, fontAt, hitEnv, ink, lerp, mat, mesh, paint, rng, TAU, type Many } from '../kit'
 import { Set, type Look } from '../set'
+import { Bits } from './parts'
 import { coinGeo } from './s02'
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), S = new THREE.Vector3()
@@ -23,7 +25,8 @@ export class S06 extends Set {
     env: 0.5,
     grade: { exposure: 1.02, contrast: 1.1, sat: 1.0, bloom: 0.55, focus: 6.8, range: 3.8, blur: 0.5 },
     cam: { el: 0.085, dist: 8.1, y: 1.36, fov: 34 },
-    crew: ['#e9d9c0', '#8a4b2a', '#2d2622', '#c9803a'],
+    crew: ['#e9d9c0', '#8a4b2a', '#2d2622', '#c9803a'], floor: -0.32,
+    rig: { colors: ['#ffb84a', '#ff5a34', '#ffe0a0'], y: 6.6, z: -2.9, power: 0.4 },
     combo: { color: '#b0170e', hot: '#dc2114', edge: '#ffeab4', at: [0, 1.5, -2.3], size: 0.15 },
     ring: '#ffc766',
     moves: { easy: ['squat', 'groove', 'step', 'clap', 'bow', 'twist'], hot: ['pump', 'spin', 'jack', 'yangko', 'run', 'flower', 'copter', 'shake'] },
@@ -40,8 +43,42 @@ export class S06 extends Set {
   private plaque = new THREE.Group(); private plaqueTo = 0
   private coins!: Spray; private red!: Spray; private spark!: Spray
   private light!: THREE.Mesh; private lightT = 9; private fireT = 9
+  private glowers: { g: THREE.Group; m: THREE.MeshStandardMaterial; h: THREE.Mesh; x: number; y: number }[] = []; private stack = new Steamer(4, 1.15); private stack2 = new Steamer(2, 0.95); private buddies!: Buddies; private toss!: Toss; private roast!: THREE.Mesh; private roastUp = 0
+  private bang!: Many; private bangAt: { x: number; n: number }[] = [{ x: -1.86, n: 34 }, { x: 1.86, n: 34 }]; private burn = [0, 0]; private pop!: Spray; private paper!: Spray
+  /** 灯会上的吃食：左边两摞蒸笼，右边一盘鸡架；头顶饺子灯、鸡架灯；门两边挂着鞭炮 */
+  private fair() {
+    this.stack.position.set(-3.05, -0.32, 0.72); this.add(this.stack); this.stack2.position.set(-2.05, -0.32, 1.12); this.stack2.rotation.y = 0.4; this.add(this.stack2)
+    this.drift(steam(-3.05, 0.75, 0.6, 1.1, 1.6, 26)); this.drift(steam(-2.05, 0.3, 1.0, 0.8, 1.2, 14))
+    const g = this.add(new THREE.Group(), 2.9, -0.32, 0.85); g.rotation.y = -0.4; this.roast = dish(chickenRack({ fine: true }), 1.02, { rough: 0.27 }); g.add(mesh(new THREE.CylinderGeometry(0.72, 0.62, 0.3, 40), new THREE.MeshPhysicalMaterial({ color: '#8f1a14', roughness: 0.32, clearcoat: 0.7 }), 0, 0.15, 0)); const p = dish(plateGeo(), 1.42, { rough: 0.2 }); p.position.y = 0.3; g.add(p, this.roast)
+    this.buddies = this.add(new Buddies([{ x: 2.0, y: -0.32, z: 1.15, s: 0.42, yaw: -0.3 }, { x: 3.95, y: -0.32, z: 0.35, s: 0.46, yaw: -0.5 }, { x: -4.1, y: -0.32, z: 0.3, s: 0.46, yaw: 0.5 }], { skin: 'gold' }))
+    const cord = mat('#2a1a14'), tuft = mat('#e2a83c', { rough: 0.8 })
+    ;([[dumpling({ fine: true }), 1.15, -3.5, 2.7, -0.9], [chickenRack({ fine: true }), 1.12, 3.55, 2.75, -0.9], [dumpling({ fine: true, skin: 'gold' }), 0.95, -5.0, 2.35, 0.2], [dumpling({ fine: true, skin: 'gold' }), 0.95, 5.05, 2.35, 0.2]] as [THREE.BufferGeometry, number, number, number, number][]).forEach(([geo, s, x, y, z]) => {
+      const q = this.add(new THREE.Group(), x, y + 1.9, z), b = dish(geo, s, { rough: 0.5 }), m = b.material as THREE.MeshStandardMaterial; m.emissive = col('#ff9a4a'); m.emissiveIntensity = 0.5; b.position.y = -2.05
+      const h = halo('#ff9a3a', 2.6, 0.5); h.position.y = -1.85; q.add(b, h, mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.75, 5), cord, 0, -0.85, 0, false)); for (let i = 0; i < 5; i++) q.add(mesh(new THREE.CylinderGeometry(0.012, 0.028, 0.36, 6), tuft, (i - 2) * 0.05, -2.32, 0, false)); this.glowers.push({ g: q, m, h, x, y: y + 1.9 })
+    })
+    const cr = new Bits().put(new THREE.CylinderGeometry(0.036, 0.036, 0.15, 8), '#d2261c').put(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 8), '#f0c04a', 0, 0.072, 0).put(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 8), '#f0c04a', 0, -0.072, 0)
+    const cm = mat('#ffffff', { rough: 0.55 }); cm.vertexColors = true; this.bang = this.many(cr.geo(), cm, 68)
+    for (const q of this.bangAt) this.add(mesh(new THREE.CylinderGeometry(0.01, 0.01, 2.9, 5), cord, q.x, 2.5, -2.95, false))
+    this.pop = this.add(new Spray(box(0.05, 0.05, 0.05, 0), '#ffd98a', { n: 300, gravity: 5, drag: 1.6, spin: 9, glow: 5, add: true })); this.paper = this.add(new Spray(new THREE.PlaneGeometry(0.09, 0.07), '#e0342a', { n: 320, gravity: 2.6, drag: 1.7, spin: 9, double: true, flutter: 0.4, glow: 0.3, floor: -0.31 }))
+    this.toss = this.add(new Toss([[dumpling(), 0.34, 0.5], [dumpling({ skin: 'gold' }), 0.34, 0.25], [chickenRack(), 0.44, 0.25]], { floor: -0.3 }))
+  }
+  chorus() { this.want = [1.7, 1.7, 1.7, 1.7]; this.firework(4); this.burn = [1, 1]; this.toss.burst(34, 0, 0.8, -3.2, { speed: 3.6, up: 7.5, life: 2.3, spread: 2.4 }); this.stack.cheer(); this.stack2.cheer(); this.buddies.cheer(1.6) }
+  fever(l: number) { this.burn = [1, 1]; if (l >= 3) { this.toss.rain(26); this.firework(3) } }
+  private eats(k: Tick) {
+    this.stack.step(k); this.stack2.step(k); this.buddies.step(k); this.roastUp = damp(this.roastUp, 0, 3.2, k.dt)
+    this.roast.position.y = 0.36 + 0.05 * Math.abs(Math.sin(k.beat * Math.PI)) * k.energy + 0.85 * Math.sin(Math.PI * Math.min(1, this.roastUp)) ** 0.8; this.roast.rotation.set(0, 0.4 + this.roastUp * TAU, 0.1 * Math.sin(k.beat * Math.PI) * k.energy)
+    this.glowers.forEach((q, i) => { q.g.rotation.z = (0.07 + 0.1 * k.energy) * Math.sin(k.beat * Math.PI * 0.5 + i * 1.3); q.g.rotation.y = 0.4 * Math.sin(k.beat * Math.PI * 0.25 + i); q.m.emissiveIntensity = 0.34 + 0.1 * k.fever + 0.4 * k.kick * k.energy + 0.6 * k.hit; haloOn(q.h, 0.45 + 0.12 * k.fever + 0.4 * k.kick * k.energy + 0.5 * k.hit) })
+    // 鞭炮从底下往上炸，炸完了慢慢再挂满
+    this.bangAt.forEach((q, s) => {
+      const was = q.n; if (this.burn[s] > 0) { this.burn[s] = Math.max(0, this.burn[s] - k.dt * 0.8); q.n = Math.max(0, q.n - k.dt * 24) } else q.n = Math.min(34, q.n + k.dt * 5)
+      const y = 3.9 - q.n * 0.078
+      if (this.burn[s] > 0 && Math.floor(was) !== Math.floor(q.n)) { this.pop.burst(7, q.x, y, -2.85, { speed: 3.4, up: 2.2, life: 0.35, spread: 0.1 }); this.paper.burst(7, q.x, y, -2.85, { speed: 2.4, up: 2, life: 1.7, spread: 0.2 }) }
+      for (let i = 0; i < 34; i++) { const side = i % 2 ? 1 : -1, on = i < q.n; this.bang.put(s * 34 + i, q.x + side * 0.06, 3.9 - i * 0.078, -2.93 + 0.02 * (i % 3), 0, 0, side * 0.75 + 0.1 * Math.sin(k.beat * Math.PI + i * 0.3) * k.energy, on ? 1 : 0.0001) }
+    }); this.bang.flush()
+  }
 
   build() {
+    this.fair()
     const gold = mat('#e8b04a', { rough: 0.28, metal: 0.92 }), lacq = new THREE.MeshPhysicalMaterial({ color: '#a51d18', roughness: 0.36, clearcoat: 0.6, clearcoatRoughness: 0.3 })
     // 地：青砖加红毯
     const R = rng(4), n = 24 * 15, tile = this.many(box(0.99, 0.16, 0.99, 0.02, 1), mat('#ffffff', { rough: 0.7 }), n); tile.castShadow = false
@@ -116,8 +153,10 @@ export class S06 extends Set {
   }
   private firework(n: number) { const c = ['#ff5a3a', '#ffc94a', '#4af0c0', '#ffe9c0', '#ff8ab0'].map(col); for (let q = 0; q < n; q++) { const x = (Math.random() - 0.5) * 18, y = 6.2 + Math.random() * 3.4, z = -13 - Math.random() * 6, k = c[(Math.random() * 5) | 0], v = 3.6 + Math.random() * 1.8; this.spark.emit(90, i => { const a = i * 2.399, h = 1 - (2 * (i + 0.5)) / 90, r = Math.sqrt(1 - h * h); return { x, y, z, vx: Math.cos(a) * r * v, vy: h * v + 0.6, vz: Math.sin(a) * r * v, life: 1.5 + Math.random() * 0.5, size: 1.1, color: i % 4 ? k : c[3] } }) } }
   hit(j: Judge, combo: number) {
-    if (j === 'miss') { this.want = this.want.map(v => v * 0.35); this.openTo = 0; return }
+    if (j === 'miss') { this.want = this.want.map(v => v * 0.35); this.openTo = 0; this.buddies.flop(); return }
+    this.buddies.cheer(1); this.stack.cheer(); this.roastUp = 1; if (combo % 2) this.stack2.cheer()
     if (j !== 'perfect') return
+    this.burn[combo % 2] = 0.35; const f = 3 + Math.min(8, combo / 3); this.toss.burst(f, -2.9, 0.8, 0.5, { speed: 1.6, up: 5.6 }); this.toss.burst(f, 2.8, 0.4, 0.6, { speed: 1.6, up: 6 })
     const n = 10 + Math.min(50, combo * 3)
     this.coins.emit(n, () => { const s = Math.random() < 0.5 ? -1 : 1; return { x: s * (1.7 + Math.random() * 0.8), y: -0.2, z: -0.8 - Math.random(), vx: s * Math.random() * 1.4, vy: 5 + Math.random() * 3, vz: -0.4 + Math.random() * 0.8, life: 1.7 + Math.random() * 0.6, size: 0.8 + Math.random() * 0.6 } })
     this.red.burst(6 + Math.min(22, combo), 0, 0.6, -1.2, { speed: 3.2, up: 5.6, life: 2.2, size: 1.1, spread: 2 }); if (combo > 4) this.firework(combo > 15 ? 3 : combo > 9 ? 2 : 1)
@@ -137,6 +176,7 @@ export class S06 extends Set {
     if (n === 'toil') this.fireT = 0
   }
   update(k: Tick) {
+    this.eats(k)
     const b = k.beat, ch = k.part.kind === 'chorus' || k.part.kind === 'break'
     this.openTo = damp(this.openTo, ch ? 0.72 + 0.07 * k.fever : 0.06 + 0.03 * k.fever, 0.5, k.dt); this.open = damp(this.open, this.openTo + 0.05 * k.kick * k.energy, 3.5, k.dt)
     this.doors.forEach((d, i) => { d.rotation.y = (i ? 1 : -1) * -1.75 * clamp(this.open) }); this.gold.intensity = 16 * this.open * (0.8 + 0.3 * k.kick) + 10 * k.hit * this.open; haloOn(this.shine, this.open * (0.2 + 0.12 * k.kick + 0.3 * k.hit)); (this.inside.material as THREE.MeshBasicMaterial).color.setScalar(0.24 + 0.3 * this.open + 0.2 * k.hit)

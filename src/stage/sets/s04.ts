@@ -2,10 +2,12 @@ import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import { floral, peony, RED_CLOTH } from '../cloth'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, corn, dish, dumpling, pile, plateGeo, Toss } from '../food'
 import { Drift, halo, haloOn, LIT_HEAD, Spray, SUN } from '../fx'
 import { box, clamp, col, damp, fontAt, hitEnv, ink, lerp, mat, mesh, paint, rng, smooth, TAU } from '../kit'
 import { heartGeo } from '../robot'
 import { Set, type Look } from '../set'
+import { Bits } from './parts'
 
 type G = CanvasRenderingContext2D
 /** 布料上的褶子和明暗 */
@@ -42,7 +44,7 @@ export class S04 extends Set {
     env: 0.45,
     grade: { exposure: 1.0, contrast: 1.06, sat: 1.0, bloom: 0.42, vignette: 0.32, focus: 6.8, range: 4.2, blur: 0.5 },
     cam: { el: 0.075, dist: 7.4, y: 1.14, fov: 32 },
-    crew: ['#2c62a8', '#f3eee2', '#e8b23c', '#4a7a5a'],
+    crew: ['#2c62a8', '#f3eee2', '#e8b23c', '#4a7a5a'], floor: -0.46,
     combo: { color: '#2f5f9e', hot: '#1c55c4', edge: '#fff4da', at: [0, 1.78, -2.5], size: 0.155, shade: 0 },
     ring: '#ffd08a',
     keys: { dim: 0.75 },
@@ -60,6 +62,32 @@ export class S04 extends Set {
   private cup = new THREE.Group(); private cupT = 9; private steam!: Drift
   private blink = 9
   private kite = new THREE.Group(); private kiteUp = 1
+  private flyers: { g: THREE.Group; body: THREE.Object3D; tail: THREE.Mesh[]; x: number; y: number; z: number; p: number }[] = []; private wheels: { m: THREE.Mesh; v: number }[] = []; private buddies!: Buddies; private toss!: Toss; private meal: THREE.Object3D[] = []; private mealUp = 0
+  /** 坡上野餐：左边花布上饺子鸡架，草里插着风车，天上飞的风筝也是饺子和鸡架 */
+  private picnic() {
+    const cl = mesh(new THREE.PlaneGeometry(1.9, 1.35, 14, 10), mat('#ffffff', { rough: 0.95, map: floral(RED_CLOTH, 512, [1.2, 0.85]), side: THREE.DoubleSide }), -2.95, -0.52, 0.85), p = cl.geometry.attributes.position
+    for (let i = 0; i < p.count; i++) p.setZ(i, 0.03 * Math.sin(p.getX(i) * 5 + p.getY(i) * 3) + 0.05 * Math.max(0, Math.abs(p.getX(i)) - 0.75) * 4); cl.geometry.computeVertexNormals(); cl.rotation.set(-Math.PI / 2 + 0.06, 0, 0.2); this.add(cl)
+    const put = (o: THREE.Object3D, x: number, y: number, z: number, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; this.meal.push(this.add(o)); return o }
+    const a = new THREE.Group(); a.add(dish(plateGeo(), 0.86, { rough: 0.2 }), pile(dumpling(), 9, 0.3, 0.24)); put(a, -3.3, -0.49, 0.95)
+    const c = new THREE.Group(), r = dish(chickenRack({ fine: true }), 0.74, { rough: 0.3 }); r.position.y = 0.05; r.rotation.y = 0.7; c.add(dish(plateGeo(), 1.0, { rough: 0.2 }), r); put(c, -2.4, -0.49, 0.72, 0.3)
+    this.buddies = this.add(new Buddies([{ x: -2.05, y: -0.47, z: 1.15, s: 0.42, yaw: 0.35 }, { x: -3.85, y: -0.5, z: 0.6, s: 0.4, yaw: 0.5 }, { x: 2.15, y: -0.5, z: 1.1, s: 0.44, yaw: -0.4 }, { x: 3.9, y: -0.55, z: 0.5, s: 0.42, yaw: -0.5 }]))
+    // 右边一筐苞米
+    const k = new THREE.Group(), w = new Bits(); for (let i = 0; i < 6; i++) w.put(new THREE.TorusGeometry(0.36 + i * 0.028, 0.036, 6, 30), i % 2 ? '#b98a4a' : '#d3a765', 0, 0.04 + i * 0.066, 0, Math.PI / 2); for (let i = 0; i < 18; i++) { const q = (i / 18) * TAU; w.bar('#a87a3e', [Math.cos(q) * 0.36, 0, Math.sin(q) * 0.36], [Math.cos(q) * 0.51, 0.4, Math.sin(q) * 0.51], 0.017, 5) }
+    k.add(w.mesh({ rough: 0.9 })); for (let i = 0; i < 9; i++) { const m = dish(corn(), 0.7); m.position.set(0.26 * Math.cos(i * 2.2) * (i ? 1 : 0), 0.3 + 0.02 * i, 0.26 * Math.sin(i * 2.2) * (i ? 1 : 0)); m.rotation.set(0.5 * Math.cos(i), i * 1.3, 1.0 + 0.3 * Math.sin(i * 3)); k.add(m) } put(k, 3.05, -0.55, 0.85)
+    // 风车
+    const foil = (cs: string[]) => { const b = new Bits(); for (let i = 0; i < 6; i++) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.01, 0.36, 0.02, 0, 0.27, 0.27, 0.1, 0, 0, 0.01, 0.27, 0.27, 0.1, 0.05, 0.16, 0.07], 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(12).fill(0), 2)); q.computeVertexNormals(); b.put(q, cs[i % cs.length], 0, 0, 0, 0, 0, (i / 6) * TAU) } b.put(new THREE.SphereGeometry(0.04, 10, 8), '#f6e3a8', 0, 0, 0.05); return b.mesh({ rough: 0.45, side: THREE.DoubleSide }) }
+    const stick = mat('#d9b98a', { rough: 0.8 })
+    ;([[-4.35, 1.05, -0.2, 1.15, ['#e23b30', '#f7d154']], [-3.7, 0.75, -0.95, 0.95, ['#2c7fb8', '#f6f1e4']], [-1.95, 0.55, 0.35, 0.8, ['#f08a2c', '#fff2cf']], [2.1, 0.62, 0.3, 0.85, ['#2f9e7a', '#fbe08a']], [3.85, 0.95, -0.5, 1.1, ['#e23b30', '#f6f1e4']], [4.6, 0.7, 0.2, 0.95, ['#6a5acd', '#ffd76a']]] as [number, number, number, number, string[]][]).forEach(([x, y, z, s, c]) => { const m = foil(c); m.position.set(x, y, z); m.scale.setScalar(s); this.add(m); this.add(mesh(new THREE.CylinderGeometry(0.018, 0.022, y + 0.75, 6), stick, x, (y - 0.75) / 2, z - 0.03)); this.wheels.push({ m, v: 1 + (x % 1) * 0.3 }) })
+    // 饺子风筝、鸡架风筝
+    const tc = ['#e23b30', '#f7d154', '#2c7fb8']
+    ;([[dumpling({ fine: true }), 1.75, -3.6, 3.5, -5.2, 0], [chickenRack({ fine: true }), 1.7, 4.4, 3.9, -6.2, 2.1]] as [THREE.BufferGeometry, number, number, number, number, number][]).forEach(([g, s, x, y, z, ph]) => {
+      const f = new THREE.Group(), body = dish(g, s, { rough: 0.5 }); body.position.y = -0.2; f.add(body); const tail: THREE.Mesh[] = []
+      for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.13), new THREE.MeshStandardMaterial({ color: tc[i % 3], side: THREE.DoubleSide, roughness: 0.7 })); f.add(m); tail.push(m) }
+      this.add(f, x, y, z); this.flyers.push({ g: f, body, tail, x, y, z, p: ph })
+    })
+    this.toss = this.add(new Toss([[dumpling(), 0.34, 0.68], [chickenRack(), 0.44, 0.32]], { gravity: 5 }))
+  }
+  chorus() { this.gust = 2.5; this.toss.blow(34, -0.2, 2.4); this.buddies.cheer(1.6); this.mealUp = 1 }
 
   private cloth(map: THREE.Texture) {
     const m = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.92 })
@@ -74,6 +102,7 @@ vec3 blow(vec3 p,vec2 id){float d=-p.y;float ph=uWT*3.3+id.x*1.7+id.y*2.3;float 
     return m
   }
   build() {
+    this.picnic()
     // 坡
     const hill = this.add(new THREE.Mesh(new THREE.SphereGeometry(70, 60, 30, 0, TAU, 0, 0.42), mat('#8a7330', { rough: 1 })), 0, -70.5, -4); hill.receiveShadow = true
     const N = 9500, R = rng(12), g = new THREE.InstancedBufferGeometry(), b = new THREE.PlaneGeometry(1, 1, 1, 3); g.index = b.index; g.setAttribute('position', b.attributes.position); g.instanceCount = N
@@ -118,7 +147,8 @@ vec3 blow(vec3 p,vec2 id){float d=-p.y;float ph=uWT*3.3+id.x*1.7+id.y*2.3;float 
     void smooth
   }
   hit(j: Judge, combo: number) {
-    if (j === 'miss') { this.kiteUp = 0; this.gust = 0; return }
+    if (j === 'miss') { this.kiteUp = 0; this.gust = 0; this.buddies.flop(); return }
+    this.buddies.cheer(j === 'perfect' ? 1.2 : 0.7); this.mealUp = 1; if (j === 'perfect') { const n = 3 + Math.min(7, combo / 3); this.toss.burst(n, -2.8, 0, 0.7, { speed: 1.6, up: 5.4 }); this.toss.burst(n, 2.9, 0, 0.7, { speed: 1.6, up: 5.4 }) }
     if (j === 'perfect') { this.gust = Math.min(2.4, this.gust + 0.7 + combo * 0.03); (this.grass.uniforms.push.value as number) = 0.02; const n = 10 + Math.min(36, combo * 2); this.papers.emit(n, () => ({ x: -1.5 + Math.random() * 3, y: 0.2 + Math.random() * 1.2, z: -0.9 + Math.random(), vx: 2.4 + Math.random() * 3.4, vy: 1.4 + Math.random() * 2.2, vz: (Math.random() - 0.5) * 2, life: 2 + Math.random(), size: 0.7 + Math.random() * 0.6 })) }
   }
   private stream(s: Spray, n: number, size = 1) { s.emit(n, () => ({ x: -7 - Math.random() * 3, y: 0.3 + Math.random() * 3, z: -2.4 + Math.random() * 3, vx: 5 + Math.random() * 4, vy: (Math.random() - 0.3) * 1.2, vz: (Math.random() - 0.5), life: 2.6 + Math.random(), size: size * (0.7 + Math.random() * 0.7) })) }
@@ -133,8 +163,15 @@ vec3 blow(vec3 p,vec2 id){float d=-p.y;float ph=uWT*3.3+id.x*1.7+id.y*2.3;float 
     if (n === 'sunset') this.sunTo = 1
     if (n === 'bend') this.st.queue('drunk', Math.round(k.beat))
   }
-  fever(l: number) { this.free = l >= 4 ? 1 : l >= 3 ? 0.6 : 0 }
+  fever(l: number) { this.free = l >= 4 ? 1 : l >= 3 ? 0.6 : 0; if (l >= 3) this.toss.blow(26) }
   update(k: Tick) {
+    this.buddies.step(k); this.mealUp = damp(this.mealUp, 0, 4, k.dt); this.meal.forEach((m, i) => { m.position.y = (i === 2 ? -0.55 : -0.49) + 0.07 * Math.abs(Math.sin(k.beat * Math.PI + i * 1.5)) * k.energy + 0.3 * Math.sin(Math.PI * Math.min(1, this.mealUp)); m.rotation.z = 0.05 * Math.sin(k.beat * Math.PI + i) * k.energy })
+    for (const q of this.wheels) { q.m.rotation.z -= k.dt * q.v * (2 + 9 * this.wind.w.value + 6 * k.hit); q.m.rotation.x = 0.12 * Math.sin(k.beat * Math.PI * 0.5) }
+    for (const q of this.flyers) {
+      const t = k.now * 0.8 + q.p, y = q.y + 0.45 * Math.sin(t * 1.3) + 0.5 * k.hit - 1.6 * (1 - this.kiteUp)
+      q.g.position.set(q.x + 0.8 * Math.sin(t), y, q.z); q.g.rotation.z = 0.22 * Math.sin(t + 0.8) + 0.08 * Math.sin(k.beat * Math.PI); q.body.rotation.set(0.5 + 0.12 * Math.sin(t * 1.7), 0.35 * Math.sin(t * 0.7), 0)
+      q.tail.forEach((m, i) => { const w = Math.sin(k.now * 5 - i * 0.7) * (0.06 + 0.035 * i); m.position.set(-0.35 - i * 0.24 - 0.02 * i * i, -0.25 - i * 0.1 + w, -0.1); m.rotation.set(0.8 * Math.sin(k.now * 6 - i), 0.4 * Math.sin(k.now * 4 - i), 0.5 * Math.cos(k.now * 5 - i * 0.7)) })
+    }
     this.gust = damp(this.gust, 0, 1.3, k.dt)
     const w = 0.32 + 0.4 * k.energy + 0.16 * k.fever + this.gust * 0.62 + 0.1 * Math.sin(k.beat * Math.PI)
     this.wind.w.value = damp(this.wind.w.value, w, 5, k.dt); this.wind.t.value += k.dt * (0.75 + 1.1 * this.wind.w.value)

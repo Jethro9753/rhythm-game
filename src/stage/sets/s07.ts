@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, dish, dumpling, steam, Steamer, Toss } from '../food'
 import { beam, beamOn, Drift, LIT_HEAD, Spray, SUN, wet } from '../fx'
 import { box, clamp, col, damp, flat, fontAt, ink, mat, mesh, NOISE, paint, rng, TAU, type FontName, type Many } from '../kit'
 import { heartGeo } from '../robot'
@@ -9,13 +10,13 @@ import { Beat, Bits, wire } from './parts'
 
 const G = -0.24
 const RED = '#ff3b30', AMB = '#ffb000', MINT = '#37f0a0', PINK = '#ffd9d2'
-interface Sign { text: string; font: FontName; c: string; edge: string; across?: boolean; pic?: 'corn' | 'pear' | 'pot' | 'heart' | 'moon' | 'ask'; at: [number, number, number, number]; tag?: string; bad?: boolean }
+interface Sign { text: string; font: FontName; c: string; edge: string; across?: boolean; pic?: 'corn' | 'pear' | 'pot' | 'heart' | 'moon' | 'ask' | 'dump' | 'rack'; at: [number, number, number, number]; tag?: string; bad?: boolean }
 /** 每块招牌：写什么、什么颜色、挂在哪 [x, y, z, 宽] */
 const SIGNS: Sign[] = [
   { text: ink('fat', '铁锅炖'), font: 'fat', c: RED, edge: AMB, at: [-3.55, 2.02, -3.3, 0.86] },
-  { text: ink('fat', '锅包肉'), font: 'fat', c: AMB, edge: RED, at: [3.6, 2.1, -3.7, 0.86] },
+  { text: ink('fat', '烤鸡架'), font: 'fat', c: AMB, edge: RED, at: [3.6, 2.1, -3.7, 0.86] },
   { text: ink('fat', '苞米茬子'), font: 'fat', c: MINT, edge: AMB, at: [-3.25, 2.5, -6.6, 0.92] },
-  { text: ink('hei', '麻辣烫'), font: 'hei', c: RED, edge: PINK, at: [3.35, 2.75, -6.9, 0.98], bad: true },
+  { text: ink('fat', '锅包肉'), font: 'fat', c: RED, edge: PINK, at: [3.35, 2.75, -6.9, 0.98], bad: true },
   { text: ink('fat', '大碴粥'), font: 'fat', c: AMB, edge: MINT, at: [-3.0, 3.0, -11.6, 1.05] },
   { text: ink('fat', '烧烤'), font: 'fat', c: RED, edge: AMB, at: [3.0, 3.3, -12.4, 1.2] },
   { text: ink('song', '澡堂'), font: 'song', c: MINT, edge: PINK, at: [-5.15, 2.6, -2.2, 0.9] },
@@ -24,8 +25,8 @@ const SIGNS: Sign[] = [
   { text: ink('song', '饺子'), font: 'song', c: AMB, edge: RED, at: [2.35, 4.1, -17.6, 1.3] },
   { text: ink('fat', '东北菜'), font: 'fat', c: RED, edge: MINT, across: true, at: [-2.75, 3.95, -8.9, 2.3] },
   { text: ink('fat', '嘎嘎香'), font: 'fat', c: AMB, edge: AMB, across: true, at: [2.7, 4.05, -9.6, 2.3] },
-  { text: '', font: 'fat', c: AMB, edge: MINT, pic: 'corn', at: [-4.5, 3.75, -4.6, 0.95] },
-  { text: '', font: 'fat', c: RED, edge: AMB, pic: 'pot', at: [4.75, 3.7, -4.9, 1.05] },
+  { text: '', font: 'fat', c: AMB, edge: MINT, pic: 'dump', at: [-4.35, 3.72, -4.4, 1.25] },
+  { text: '', font: 'fat', c: RED, edge: AMB, pic: 'rack', at: [4.5, 3.75, -4.6, 1.3] },
   { text: '', font: 'fat', c: PINK, edge: PINK, pic: 'heart', at: [1.95, 2.25, -13.6, 0.95], tag: 'love' },
   { text: '', font: 'fat', c: AMB, edge: AMB, pic: 'moon', at: [0, 4.15, -10.4, 1.7], tag: 'star' },
   { text: '', font: 'fat', c: MINT, edge: MINT, pic: 'ask', at: [-1.9, 2.1, -13.2, 0.9], tag: 'ask' },
@@ -49,7 +50,8 @@ export class S07 extends Set {
     crew: ['#e9e2d2', '#22624d', '#b43a30', '#56635d'],
     combo: { color: '#ffe9c8', hot: '#fffaf0', edge: '#16060c', at: [0, 1.75, -2.2], size: 0.15 },
     ring: '#ff5a48',
-    moves: { easy: ['groove', 'wave', 'shake', 'step', 'clap'], hot: ['pump', 'head', 'spin', 'slide', 'lock', 'jack'] },
+    moves: { easy: ['groove', 'wave', 'shake', 'step', 'clap'], hot: ['pump', 'guitar', 'head', 'spin', 'slide', 'lock', 'jack', 'disco'] },
+    rig: { colors: ['#ff5a48', '#37f0a0', '#ffb000'], y: 6.4, z: -3.4, power: 0.3 },
   }
   private sign!: Many
   private lit!: THREE.InstancedBufferAttribute
@@ -77,8 +79,28 @@ export class S07 extends Set {
   private star = new Beat(3.4, 0.1, 1)
   private ask = new Beat(2.4, 0.1, 0.6)
   private sat0 = 1
+  private stack = new Steamer(4, 1.1); private stack2 = new Steamer(3, 0.95); private hooks: THREE.Group[] = []; private buddies!: Buddies; private toss!: Toss; private warm = new THREE.PointLight('#ffb45a', 0, 4.5, 1.5); private bulb!: THREE.MeshBasicMaterial; private swing = 0
+  /** 路边的小吃：左边蒸饺摊，右边一辆熏鸡架小车，鸡架一只只挂着晃 */
+  private makeStalls() {
+    const t = new Bits().put(box(2.3, 0.06, 0.95, 0.02), '#7c5a38', 0, 0.36, 0); for (const x of [-1, 1]) for (const z of [-0.38, 0.38]) t.bar('#5c4128', [x, 0.34, z], [x * 1.05, 0, z], 0.035, 6); for (let i = 0; i < 8; i++) t.put(box(0.27, 0.22, 0.02, 0), i % 2 ? '#c8322b' : '#efe5cd', -1.0 + i * 0.286, 0.26, 0.48)
+    const g = this.add(new THREE.Group(), -3.05, G, 0.7); g.rotation.y = 0.3; g.add(t.mesh({ rough: 0.8 })); this.stack.position.set(-0.55, 0.39, 0); this.stack2.position.set(0.62, 0.39, 0.05); g.add(this.stack, this.stack2); this.drift(steam(-3.3, 1.0, 0.6, 1.2, 1.9, 34, '#fff1de')); this.drift(steam(-2.4, 0.75, 0.6, 1.0, 1.6, 22, '#fff1de'))
+    const c = this.add(new THREE.Group(), 3.0, G, 0.7), b = new Bits(); c.rotation.y = -0.32; b.put(box(2.1, 0.42, 0.8, 0.03), '#a3261e', 0, 0.5, 0).put(box(2.2, 0.05, 0.9, 0.015), '#d9c79a', 0, 0.73, 0).put(box(2.3, 0.06, 1.0, 0.02), '#a3261e', 0, 1.86, 0)
+    for (const x of [-0.98, 0.98]) for (const z of [-0.36, 0.36]) b.bar('#c9a45a', [x, 0.72, z], [x, 1.86, z], 0.024, 6); for (const x of [-0.7, 0.7]) b.put(new THREE.TorusGeometry(0.25, 0.035, 8, 26), '#1a1d1c', x, 0.27, 0.42).put(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 12), '#c9a45a', x, 0.27, 0.42, Math.PI / 2)
+    for (let i = 0; i < 9; i++) b.put(box(0.255, 0.2, 0.02, 0), i % 2 ? '#efe5cd' : '#a3261e', -1.02 + i * 0.255, 1.74, 0.5); b.bar('#c9a45a', [-1, 1.62, 0.1], [1, 1.62, 0.1], 0.016, 6)
+    const sign = paint(512, 128, (q, w, h) => { q.fillStyle = '#efe5cd'; q.fillRect(0, 0, w, h); q.fillStyle = '#a3261e'; q.font = fontAt('fat', 104); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(ink('fat', '熏鸡架'), w / 2, h / 2 + 6) }); c.add(b.mesh({ rough: 0.6 }), mesh(new THREE.PlaneGeometry(1.36, 0.34), mat('#ffffff', { rough: 0.7, map: sign }), 0, 0.51, 0.405, false))
+    for (let i = 0; i < 4; i++) { const q = new THREE.Group(), r = dish(chickenRack({ fine: true }), 0.62, { rough: 0.24 }); q.position.set(-0.72 + i * 0.48, 1.62, 0.1); r.rotation.set(0, 1.3, 1.45); r.position.set(0.12, -0.52, 0); q.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 5), mat('#c9cfcc', { metal: 0.8, rough: 0.3 }), 0, -0.13, 0, false), r); c.add(q); this.hooks.push(q) }
+    this.bulb = flat('#ffd9a0', 4); c.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), this.bulb)); c.children.at(-1)!.position.set(0, 1.68, 0.3); this.warm.position.set(0, 1.45, 0.6); c.add(this.warm)
+    this.buddies = this.add(new Buddies([{ x: -1.95, y: G, z: 1.25, s: 0.42, yaw: 0.3 }, { x: 1.9, y: G, z: 1.25, s: 0.42, yaw: -0.3 }, { x: -4.5, y: G, z: 0.0, s: 0.44, yaw: 0.5 }])); this.toss = this.add(new Toss([[dumpling(), 0.33, 0.6], [chickenRack(), 0.44, 0.4]], { floor: G }))
+  }
+  chorus() { this.level = LETTERS; this.wave = 0; this.stack.cheer(); this.stack2.cheer(); this.buddies.cheer(1.6); this.swing = 1.6; this.toss.burst(32, 0, 0.6, -2.4, { speed: 4.4, up: 6.8, life: 2.2, spread: 3 }); if (this.tramX > 20) this.go() }
+  fever(l: number) { this.level = Math.min(LETTERS, this.level + 4); this.swing = 1.3; if (l >= 3) this.toss.rain(24) }
+  private stalls(k: Tick) {
+    this.stack.step(k); this.stack2.step(k); this.buddies.step(k); this.swing = damp(this.swing, 0, 1.8, k.dt)
+    this.hooks.forEach((h, i) => { h.rotation.z = (0.14 + 0.16 * k.energy + 0.5 * this.swing) * Math.sin(k.beat * Math.PI - i * 0.55); h.rotation.y = 0.5 * Math.sin(k.beat * Math.PI * 0.5 + i) }); this.warm.intensity = 3.6 + 2 * k.kick * k.energy + 4 * k.hit; this.bulb.color.set('#ffd9a0').multiplyScalar(3 + 2 * k.kick)
+  }
 
   build() {
+    this.makeStalls()
     this.sat0 = this.look.grade!.sat!
     this.makeStreet(); this.makeSigns(); this.makeTram(); this.makeDisc()
     const air = (n: number, size: number, b: [number, number, number], at: [number, number, number], seed: number) => this.snow.push(this.drift(new Drift({ n, shape: 'dot', color: ['#ffffff', '#dff2ea'], box: b, at, vel: [-0.4, -1, 0], size, sway: 0.3, glow: 0.35, opacity: 0.92, seed })))
@@ -162,7 +184,13 @@ export class S07 extends Set {
         } else {
           g.translate(w / 2, h / 2)
           const ring = () => tube(s.edge, 6, () => { g.beginPath(); g.arc(0, 0, 134, 0, TAU); g.stroke() })
-          if (s.pic === 'corn') {
+          if (s.pic === 'dump') {
+            ring(); g.rotate(-0.12); tube('#fff0d0', 8, () => { g.beginPath(); g.moveTo(-98, 40); g.bezierCurveTo(-92, -34, -44, -66, 0, -66); g.bezierCurveTo(44, -66, 92, -34, 98, 40); g.bezierCurveTo(56, 66, -56, 66, -98, 40); g.stroke() })
+            tube(AMB, 5, () => { g.beginPath(); for (let a = 0; a < 7; a++) { const q = Math.PI * (0.14 + a * 0.12), x = -Math.cos(q) * 92, y = 34 - Math.sin(q) * 96; g.moveTo(x, y); g.quadraticCurveTo(x * 0.86 + 5, y + 16, x * 0.76, y + 30) } g.stroke() })
+          } else if (s.pic === 'rack') {
+            ring(); g.rotate(-0.15); tube(RED, 9, () => { g.beginPath(); g.moveTo(-94, -14); g.bezierCurveTo(-50, -58, 40, -62, 96, -40); g.stroke() })
+            tube(AMB, 7, () => { g.beginPath(); for (let a = 0; a < 5; a++) { const x = -62 + a * 31; g.moveTo(x, -38 - (a === 0 || a === 4 ? -6 : 4)); g.bezierCurveTo(x - 24, 0, x - 8, 48, x + 16, 62) } g.moveTo(-46, 62); g.quadraticCurveTo(10, 84, 84, 50); g.stroke() })
+          } else if (s.pic === 'corn') {
             ring(); g.rotate(0.3); tube(AMB, 7, () => { g.beginPath(); g.ellipse(0, -14, 38, 84, 0, 0, TAU); g.stroke() })
             tube(AMB, 4, () => { g.beginPath(); for (let a = -3; a < 4; a++) { const q = Math.sqrt(Math.max(0, 1 - ((a * 21) / 84) ** 2)) * 34; g.moveTo(-q, -14 + a * 21); g.lineTo(q, -14 + a * 21) } g.moveTo(-13, -84); g.lineTo(-13, 56); g.moveTo(13, -84); g.lineTo(13, 56); g.stroke() })
             tube(MINT, 7, () => { g.beginPath(); g.moveTo(0, 104); g.bezierCurveTo(-80, 70, -70, 0, -46, -34); g.moveTo(0, 104); g.bezierCurveTo(80, 70, 70, 0, 46, -34); g.stroke() })
@@ -246,6 +274,8 @@ void main(){vec3 r;if(abs(vn_.z)>.5){vec3 t=texture2D(map,vu).rgb;float p=vi.y>.
   private go() { this.tramDir *= -1; this.tramX = -15 }
 
   hit(j: Judge, combo: number) {
+    if (j === 'miss') this.buddies.flop(); else if (j !== 'bad') { this.buddies.cheer(1.1); this.swing = Math.max(this.swing, 0.9); if (combo % 2) this.stack.cheer(); else this.stack2.cheer() }
+    if (j === 'perfect') { const n = 3 + Math.min(7, combo / 3); this.toss.burst(n, -2.9, 0.7, 0.6, { speed: 1.7, up: 5.8 }); this.toss.burst(n, 2.9, 0.8, 0.6, { speed: 1.7, up: 5.6 }) }
     if (j === 'miss') { this.trip = 0; this.level = 2; this.state.forEach(s => { s.on = false }); return }
     if (j === 'bad') { this.level = Math.max(3, this.level - 2); return }
     this.level = Math.min(LETTERS, this.level + 1)
@@ -262,7 +292,7 @@ void main(){vec3 r;if(abs(vn_.z)>.5){vec3 t=texture2D(map,vu).rgb;float p=vi.y>.
     if (n === 'love') this.love.burst(26, 0, 1.4, -1.2, { speed: 1.8, up: 1.4, life: 2.2, size: 1.1, spread: 2.4 })
   }
   update(k: Tick) {
-    this.st.crew.root.position.y = G
+    this.st.crew.root.position.y = G; this.stalls(k)
     const dt = k.dt, wind = this.wind.step(dt), heavy = this.heavy.step(dt), rain = this.rain.step(dt), film = this.film.step(dt), gold = this.gold.step(dt)
     this.wave += dt; this.trip += dt
     const sp: Record<string, number> = { love: this.love_.step(dt), star: this.star.step(dt), ask: this.ask.step(dt) }

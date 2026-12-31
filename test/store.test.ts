@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { offsetFrom } from '../src/core/calibrate'
-import { allBest, best, record } from '../src/core/records'
+import { allBest, best, pouch, record } from '../src/core/records'
 import { loadSettings, saveSettings } from '../src/core/settings'
 import { pitchOf } from '../src/core/fx'
 import { makeLibrary } from '../src/core/library'
@@ -16,14 +16,14 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('设置', () => {
   it('存了能读回来', () => {
-    const s = { ...loadSettings(), level: 'hard' as const, offset: -35, calm: true }
+    const s = { ...loadSettings(), level: 'hard' as const, offset: -35, voice: 'f' as const, calm: true }
     saveSettings(s)
     expect(loadSettings()).toEqual(s)
   })
   it('读坏了用默认值，坏一项只换那一项', () => {
     const fresh = loadSettings()
     for (const bad of ['{', 'null', '3', '[]', '"x"']) { kept.set('rhythm-game.settings', bad); expect(loadSettings()).toEqual(fresh) }
-    kept.set('rhythm-game.settings', '{"level":"insane","music":7,"fx":"大","offset":20}')
+    kept.set('rhythm-game.settings', '{"level":"insane","music":7,"fx":"大","offset":20,"voice":"大哥"}')
     expect(loadSettings()).toEqual({ ...fresh, music: 1, offset: 20 })
   })
   it('浏览器不让存也不报错', () => {
@@ -63,6 +63,22 @@ describe('成绩', () => {
     kept.set('rhythm-game.records', '{"x/easy":{"score":"很高"},"y/easy":null}')
     expect(allBest()).toEqual([])
     expect(record(result(5))).toBe(true)
+  })
+})
+
+describe('攒的饺子和鸡架', () => {
+  it('一首一首往上加，存坏了从头攒', () => {
+    expect(pouch()).toEqual({ dumpling: 0, rack: 0 })
+    pouch({ dumpling: 41, rack: 3 }); pouch({ dumpling: 9, rack: 0 })
+    expect(pouch()).toEqual({ dumpling: 50, rack: 3 })
+    // 整个读不出来，就按这次打开期间记得的算；读出来是怪数，当没有
+    kept.set('rhythm-game.pouch', '{'); expect(pouch()).toEqual({ dumpling: 50, rack: 3 })
+    for (const bad of ['null', '{"dumpling":-4,"rack":"多"}', '{"dumpling":1.5}']) { kept.set('rhythm-game.pouch', bad); expect(pouch()).toEqual({ dumpling: 0, rack: 0 }) }
+  })
+  it('浏览器不让存，这一次打开期间也照样攒', () => {
+    pouch({ dumpling: 2, rack: 1 }); vi.stubGlobal('localStorage', undefined)
+    pouch({ dumpling: 3, rack: 0 })
+    expect(pouch()).toEqual({ dumpling: 5, rack: 1 })
   })
 })
 

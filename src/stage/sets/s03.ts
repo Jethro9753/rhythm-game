@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import type { Tick } from '../conductor'
-import { Drift, halo, haloOn, LIT_HEAD, Spray, SUN } from '../fx'
-import { box, clamp, col, damp, flat, lerp, mat, mesh, NOISE, paint, rng, TAU, type Many } from '../kit'
+import { Buddies, chickenRack, dish, dumpling, pile, plateGeo, skewer, steam, Toss } from '../food'
+import { Drift, flame, flameOn, halo, haloOn, LIT_HEAD, Spray, SUN } from '../fx'
+import { box, clamp, col, damp, flat, fontAt, ink, lerp, mat, mesh, NOISE, paint, rng, TAU, type Many } from '../kit'
 import { Set, type Look } from '../set'
 import { Beat, Bits, hang, lathe, wire } from './parts'
 
@@ -26,7 +27,8 @@ export class S03 extends Set {
     crew: ['#7f97a8', '#e4ddcf', '#c2503f', '#4f6a7c'],
     combo: { color: '#f3efe4', hot: '#f04a30', at: [0, 1.72, -2.1], size: 0.15 },
     ring: '#ffc27a',
-    moves: { easy: ['groove', 'wave', 'step', 'march', 'shake', 'twist'], hot: ['pump', 'jack', 'head', 'spin', 'run', 'lock', 'slide'] },
+    moves: { easy: ['groove', 'wave', 'step', 'march', 'shake', 'twist'], hot: ['pump', 'guitar', 'jack', 'head', 'spin', 'run', 'lock', 'slide', 'bounce'] },
+    rig: { colors: ['#ffb46a', '#7fc0ff', '#ff6a4a'], y: 6.4, z: -3.2, power: 0.3 },
   }
   private city!: THREE.ShaderMaterial
   private lit = 0.05
@@ -60,7 +62,7 @@ export class S03 extends Set {
   private c1 = new THREE.Color()
 
   build() {
-    this.makeCity(); this.makeSite(); this.makeStreet(); this.makeStall()
+    this.makeCity(); this.makeSite(); this.makeStreet(); this.makeStall(); this.makeGrill()
     const air = (n: number, size: number, box: [number, number, number], at: [number, number, number], seed: number) => { const d = this.drift(new Drift({ n, shape: 'dot', color: ['#f2f7ff', '#cfe0ee'], box, at, vel: [-2, -0.7, 0.1], size, sway: 0.16, glow: 0.25, opacity: 0.85, seed })); this.snow.push(d) }
     air(520, 0.026, [16, 6, 9], [0, -0.6, 0], 3); air(420, 0.06, [34, 12, 12], [0, -1, -12], 8)
     this.sparks = this.add(new Spray(box(0.05, 0.05, 0.13, 0), '#ffa648', { n: 520, gravity: 3.6, drag: 0.5, spin: 9, glow: 6 }))
@@ -277,6 +279,51 @@ void main(){vec3 n=normalize(vn_);float tone=vc.x;vec3 wall=mix(vec3(.11,.16,.22
     for (let i = 0; i < 4; i++) { const m = mesh(geo, mat(['#eef3f5', '#d8483a', '#eef3f5', '#9cc7d8'][i], { rough: 0.35, opacity: 0.72, side: THREE.DoubleSide }), 0, 0, 0); m.renderOrder = 2; this.add(m); this.bags.push({ m, x: 6 - i * 5.3, y: 0.9 + i * 0.5, z: [-3, -4.4, 1.9, -2.6][i], s: 0.8 + (i % 2) * 0.35, sp: 1 + i * 0.17 }) }
   }
 
+  private racks: THREE.Mesh[] = []; private flip = [0, 0, 0]; private coals!: THREE.MeshStandardMaterial; private fires: THREE.Mesh[] = []; private heat = new THREE.PointLight('#ff7a2e', 0, 5, 1.5); private blaze = 0
+  private buddies!: Buddies; private toss!: Toss; private sign!: THREE.MeshBasicMaterial; private lampRun!: Many; private van = new THREE.Group(); private vanAt = 99; private vanDir = 1; private ash!: Drift
+  /** 右前一架烤炉，炭上躺着鸡架和肉串；左前灯箱招牌和一盘饺子；马路后头时不时过一辆小面 */
+  private makeGrill() {
+    const g = this.add(new THREE.Group(), 2.95, G, 0.85), b = new Bits(), iron = '#23272b'; g.rotation.y = -0.3
+    b.put(box(1.9, 0.05, 0.62, 0.01), iron, 0, 0.3, 0); for (const s of [-1, 1]) { b.put(box(1.9, 0.2, 0.04, 0.01), iron, 0, 0.41, s * 0.3).put(box(0.04, 0.2, 0.62, 0.01), iron, s * 0.94, 0.41, 0); for (const z of [-0.24, 0.24]) b.bar('#3b4248', [s * 0.84, 0.3, z], [s * 0.9, 0, z * 1.2], 0.022, 6) }
+    for (let i = 0; i < 9; i++) b.bar('#6a737a', [-0.86 + i * 0.215, 0.52, -0.3], [-0.86 + i * 0.215, 0.52, 0.3], 0.009, 5)
+    g.add(b.mesh({ rough: 0.6, metal: 0.4 }))
+    const R = rng(4), c = new Bits(); for (let i = 0; i < 70; i++) c.put(new THREE.DodecahedronGeometry(0.055 + R() * 0.03), R() < 0.5 ? '#ff6a1e' : '#c22d0c', (R() - 0.5) * 1.76, 0.36 + R() * 0.05, (R() - 0.5) * 0.5, R() * 3, R() * 3)
+    const cm = c.mesh({ rough: 1 }, false); this.coals = cm.material as THREE.MeshStandardMaterial; this.coals.emissive = col('#ff3a08'); this.coals.emissiveIntensity = 0.7; g.add(cm)
+    for (let i = 0; i < 3; i++) { const m = dish(chickenRack({ fine: true, sticks: true }), 0.72, { rough: 0.28 }); m.position.set(-0.56 + i * 0.42, 0.5, 0.02); m.rotation.y = 1.45; g.add(m); this.racks.push(m) }
+    for (let i = 0; i < 4; i++) { const m = dish(skewer(), 0.8, { rough: 0.35 }); m.position.set(0.52 + i * 0.12, 0.5, 0.08); m.rotation.y = 1.5 + i * 0.03; g.add(m) }
+    for (const x of [-0.6, -0.1, 0.5]) { const f = flame(0.5, 0.75); f.position.set(x, 0.36, -0.02); g.add(f); this.fires.push(f) }
+    this.heat.position.set(0, 0.9, 0.2); g.add(this.heat)
+    this.drift(steam(2.95, 0.15, 0.7, 1.7, 2.4, 34, '#cfd6dc')); this.ash = this.drift(new Drift({ n: 46, shape: 'ember', color: ['#ffb04a', '#ff6a1e'], box: [2, 3, 1.4], at: [2.95, 0.1, 0.7], vel: [-0.5, 0.9, 0], size: 0.022, sway: 0.25, glow: 3, add: true }))
+    // 灯箱招牌：烤鸡架、饺子，一圈跑马灯
+    const face = paint(384, 512, (q, w, h) => {
+      q.fillStyle = '#c32a18'; q.fillRect(0, 0, w, h); q.fillStyle = '#ffe9b8'; q.textAlign = 'center'; q.textBaseline = 'middle'
+      q.font = fontAt('fat', 150); q.fillText(ink('fat', '烤'), w / 2, 92); q.fillText(ink('fat', '鸡架'), w / 2, 238); q.fillStyle = '#ffd24a'; q.fillRect(48, 330, w - 96, 7); q.font = fontAt('fat', 96); q.fillText(ink('fat', '饺子'), w / 2, 408)
+    })
+    const s = this.add(new THREE.Group(), -3.05, G, 0.75); s.rotation.y = 0.34
+    this.sign = flat('#ffffff', 1.1, { map: face }); s.add(mesh(box(1.02, 1.32, 0.2, 0.03), mat('#1f2327', { rough: 0.5 }), 0, 0.78, 0), (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.15), this.sign); m.position.set(0, 0.79, 0.105); return m })())
+    for (const x of [-0.42, 0.42]) s.add(mesh(box(0.06, 0.14, 0.36, 0.02), mat('#1f2327'), x, 0.07, 0))
+    this.lampRun = this.many(new THREE.SphereGeometry(0.026, 8, 6), flat('#ffffff', 1), 36, false); s.add(this.lampRun)
+    for (let i = 0; i < 36; i++) { const t = i / 36 * 4, e = Math.floor(t), f = t - e, x = e === 0 ? f - 0.5 : e === 1 ? 0.5 : e === 2 ? 0.5 - f : -0.5, y = e === 0 ? 0.5 : e === 1 ? 0.5 - f : e === 2 ? -0.5 : f - 0.5; this.lampRun.put(i, x * 0.94, 0.79 + y * 1.24, 0.115); this.lampRun.tint(i, col('#ffd24a')) } this.lampRun.flush()
+    const p = this.add(new THREE.Group(), -2.0, G, 1.12); p.add(dish(plateGeo(), 0.95, { rough: 0.2 }), pile(dumpling({ skin: 'fried' }), 8, 0.3, 0.26)); this.buddies = new Buddies([{ x: -0.5, z: 0.12, s: 0.36, yaw: 0.3 }, { x: 0.52, z: 0.14, s: 0.36, yaw: -0.3 }], { skin: 'fried' }); p.add(this.buddies)
+    this.toss = this.add(new Toss([[chickenRack(), 0.44, 0.55], [dumpling({ skin: 'fried' }), 0.32, 0.45]], { floor: G }))
+    // 小面包车
+    const v = new Bits(); v.put(box(2.7, 0.62, 1.05, 0.1, 3), '#d9dde0', 0, 0.56, 0).put(box(2.3, 0.5, 0.98, 0.14, 3), '#d9dde0', -0.1, 1.05, 0).put(box(2.72, 0.1, 1.06, 0.02), '#c23a2c', 0, 0.52, 0); for (const x of [-0.85, 0.85]) for (const z of [-0.45, 0.45]) v.put(new THREE.CylinderGeometry(0.23, 0.23, 0.16, 18), '#15181b', x, 0.23, z, Math.PI / 2)
+    this.van.add(v.mesh({ rough: 0.4 })); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), flat('#ffd79a', 1.3)); m.position.set(-0.95 + i * 0.52, 1.06, 0.5); this.van.add(m) }
+    const hl = halo('#fff0c8', 2.6, 1.6); hl.position.set(1.42, 0.5, 0.2); const tl = halo('#ff3a22', 1.2, 1.4); tl.position.set(-1.42, 0.6, 0.2); this.van.add(hl, tl); this.van.position.set(0, -90, -4.75); this.add(this.van)
+  }
+  bar(n: number, k: Tick) { if (n % 4 === 2 && this.vanAt > 3) { this.vanAt = 0; this.vanDir = n % 8 === 2 ? 1 : -1 } void k }
+  chorus() { this.blaze = 1.6; this.flip = [1, 1, 1]; this.site.go(); this.toss.burst(30, 2.6, 0.4, 0.4, { speed: 3, up: 8, life: 2.2, spread: 1.6 }); this.toss.burst(16, -2.6, 0.4, 0.4, { speed: 3, up: 8, life: 2.2, spread: 1.6 }); this.vanAt = 0 }
+  fever(l: number) { if (l >= 3) this.toss.rain(24); this.blaze = 1 }
+  private grill(k: Tick) {
+    this.blaze = damp(this.blaze, 0, 1.9, k.dt); this.buddies.step(k)
+    this.racks.forEach((m, i) => { this.flip[i] = damp(this.flip[i], 0, 2.9, k.dt); const f = this.flip[i], up = Math.sin(Math.PI * Math.min(1, f)) ** 0.8; m.position.y = 0.5 + 1.15 * up + 0.05 * Math.abs(Math.sin(k.beat * Math.PI + i)) * k.energy; m.rotation.set(f * TAU * 1.5, 1.45, 0.12 * Math.sin(k.beat * Math.PI + i) * k.energy) })
+    this.coals.emissiveIntensity = 0.42 + 0.35 * k.kick * k.energy + 0.6 * this.blaze + 0.08 * Math.sin(k.now * 7); this.fires.forEach((f, i) => flameOn(f, 0.24 + 0.12 * k.fever + 0.18 * k.kick * k.energy + this.blaze * (1.3 - 0.2 * i)))
+    this.heat.intensity = 2.4 + 1.4 * k.kick + 3.4 * this.blaze; this.ash.show = clamp(0.3 + 0.15 * k.fever + this.blaze)
+    const run = Math.floor(k.beat * 4); for (let i = 0; i < 36; i++) this.lampRun.tint(i, this.c1.set((i + run) % 3 === 0 ? '#ffe08a' : '#5a2a10').multiplyScalar((i + run) % 3 === 0 ? 2.2 : 1)); this.lampRun.flush()
+    this.sign.color.setScalar(1.0 + 0.35 * k.kick * k.energy + 0.5 * k.hit)
+    this.vanAt += k.dt; const t = this.vanAt / 2.3; this.van.visible = t < 1; if (t < 1) { this.van.position.set(this.vanDir * (t * 22 - 11), G + 0.03 * Math.abs(Math.sin(k.now * 19)), -4.75); this.van.rotation.y = this.vanDir > 0 ? 0 : Math.PI }
+  }
+
   /** 老电视里的画面：点歌机那种，底下一条跟着走的进度 */
   private drawTv(k: Tick) {
     const { g, tex } = this.tv, w = 256, h = 192, no = this.no.v > 0.05, old = this.slow.v > 0.05
@@ -296,6 +343,8 @@ void main(){vec3 n=normalize(vn_);float tone=vc.x;vec3 wall=mix(vec3(.11,.16,.22
   }
 
   hit(j: Judge, combo: number) {
+    if (j === 'miss') this.buddies.flop(); else if (j !== 'bad') { this.buddies.cheer(1); this.flip[Math.floor(Math.random() * 3)] = 1; this.blaze = Math.max(this.blaze, j === 'perfect' ? 1 : 0.5) }
+    if (j === 'perfect') { this.toss.burst(4 + Math.min(9, combo / 3), 2.8, 0.4, 0.5, { speed: 1.8, up: 6.4 }); this.toss.burst(2 + Math.min(5, combo / 5), -2.3, 0.2, 0.6, { speed: 1.5, up: 6 }) }
     if (j === 'miss') { this.lit *= 0.3; this.dark = 0; (this.city.uniforms.uDark.value as THREE.Vector3).set((Math.random() - 0.5) * 12, 17, 1); return }
     if (j === 'bad') { this.lit *= 0.75; return }
     this.lit = Math.min(0.72, this.lit + (j === 'perfect' ? 0.035 : 0.02))
@@ -317,7 +366,7 @@ void main(){vec3 n=normalize(vn_);float tone=vc.x;vec3 wall=mix(vec3(.11,.16,.22
     }
   }
   update(k: Tick) {
-    this.st.crew.root.position.y = G
+    this.st.crew.root.position.y = G; this.grill(k)
     const dt = k.dt, u = this.city.uniforms
     for (const b of [this.gust, this.young, this.slow, this.micT, this.no, this.job, this.site, this.night, this.homes, this.town, this.hill]) b.step(dt)
     // 窗户

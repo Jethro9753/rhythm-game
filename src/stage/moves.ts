@@ -165,6 +165,29 @@ export const MOVES = {
     const s = alt(t, 3)
     p.ll = 0.9 * L(s) * a; p.lr = 0.9 * R(s) * a; p.kl = 0.5 * L(s); p.kr = 0.5 * R(s); p.sl = 0.9 * R(s); p.sr = 0.9 * L(s); p.al = p.ar = -0.4; p.el = p.er = 0.4; p.y = 0.05 * up(t); p.sq = 1 - 0.1 * dn(t)
   },
+  /** 迪斯科：一手指天一手叉腰，四拍换一边 */
+  disco(t, p, a) {
+    const s = alt(t, 3.2), up1 = (s + 1) / 2, m = Math.floor(t / 4) % 2, arm = lerp(-0.95, 1.35, up1)
+    p.x = 0.14 * s * a; p.roll = (m ? 0.16 : -0.16) * s; p.yaw = (m ? -0.3 : 0.3) * s; p.y = hop(t, 0.06); p.sq = 1 - 0.15 * dn(t) + 0.05 * up(t)
+    if (m) { p.al = arm; p.sl = 0.45; p.el = 0.1; p.ar = -0.55; p.er = -0.8 } else { p.ar = arm; p.sr = 0.45; p.er = 0.1; p.al = -0.55; p.el = -0.8 }
+    p.wl = 0.3 * L(s); p.wr = 0.3 * R(s)
+  },
+  /** 蹲着踢腿，抱着膀子 */
+  cossack(t, p, a) {
+    const s = alt(t, 3.4), e = 1 - Math.abs(fract(t) - 0.3) * 1.2
+    p.sq = 0.76 - 0.05 * dn(t); p.y = 0.02 + hop(t, 0.13 * a); p.kl = 1.5 * L(s) * e; p.kr = 1.5 * R(s) * e; p.sl = p.sr = 1.15; p.al = p.ar = 0.16 + 0.1 * dn(t); p.el = p.er = 1.0; p.roll = 0.1 * s; p.pitch = -0.1; p.yaw = 0.18 * s
+  },
+  /** 弹鸡架：左手按着大葱，右手一拍扫两下，跟着甩头 */
+  guitar(t, p, a) {
+    const s = alt(t * 2, 3), h = alt(t / 2, 3)
+    p.al = 0.42 + 0.12 * Math.sin(TAU * t / 2); p.sl = 0.35; p.el = -0.05; p.sr = 1.22; p.ar = -0.16 + 0.3 * s; p.er = 0.75 - 0.2 * s
+    p.pitch = 0.3 * dn(t, 3.4) - 0.12; p.roll = 0.1 * h * a; p.yaw = 0.24 * h; p.wl = p.wr = 0.4; p.sq = 1 - 0.17 * dn(t) + 0.04 * up(t); p.y = hop(t, 0.07 * a); p.x = 0.12 * h
+  },
+  /** 双脚蹦，两手往上轰 */
+  bounce(t, p, a) {
+    const u = up(t), s = alt(t, 4)
+    p.y = hop(t, 0.26 * a); p.sq = 1 - 0.24 * dn(t, 7) + 0.12 * u; p.al = p.ar = lerp(0.35, 1.35, u); p.el = p.er = 0.55 * u; p.wl = p.wr = 0.2 * u; p.ll = p.lr = 0.7 * u; p.roll = 0.07 * s; p.pitch = -0.08 * u
+  },
   /** 作揖拜一拜 */
   bow(t, p) {
     const k = Math.sin(Math.PI * fract(t / 2)) ** 1.5
@@ -177,6 +200,8 @@ export type MoveName = keyof typeof MOVES
 export const FINISH: Record<string, Move> = {
   star(t, p) { const k = back(t * 2.2, 2); p.al = p.ar = lerp(-0.3, 1.0, k); p.wl = p.wr = 0.45 * k; p.y = 0.1 * Math.sin(Math.PI * clamp(t * 1.4)); p.sq = 1 + 0.06 * k - 0.16 * hitEnv(t - 0.75, 5) },
   point(t, p) { const k = back(t * 2.4, 2); p.ar = 1.15 * k; p.er = 0; p.al = -0.55; p.el = -0.5; p.yaw = -0.35 * k; p.roll = -0.14 * k; p.wl = 0.4 * k; p.sq = 1 - 0.14 * hitEnv(t, 4) },
+  flip(t, p) { const k = clamp(t * 1.25); p.y = 1.0 * Math.sin(Math.PI * k); p.fp = -TAU * inOut(k); p.al = p.ar = k >= 1 ? 1.2 : 0.5; p.ll = p.lr = 0.6 * Math.sin(Math.PI * k); p.wl = p.wr = 0.4 * k; p.sq = 1 + 0.12 * Math.sin(Math.PI * k) - 0.34 * hitEnv(t - 0.8, 5) },
+  burst(t, p) { const k = back(t * 2.6, 2.4), j = Math.sin(Math.PI * clamp(t * 1.3)); p.y = 0.62 * j; p.al = p.ar = lerp(-0.6, 1.3, k); p.wl = p.wr = 0.75 * j; p.sq = 1 + 0.16 * j - 0.28 * hitEnv(t - 0.78, 5) },
   land(t, p) { const k = clamp(t * 1.3); p.y = 0.9 * Math.sin(Math.PI * k); p.fr = TAU * inOut(k); p.al = p.ar = k >= 1 ? 0.95 : 0.2; p.wl = p.wr = 0.35 * k; p.sq = 1 - 0.3 * hitEnv(t - 0.77, 5) },
 }
 

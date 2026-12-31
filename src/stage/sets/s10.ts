@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, dish, dumpling, dumplingBuddy, plateGeo, Toss } from '../food'
 import { bake, Drift, grain, Spray, SUN } from '../fx'
-import { box, clamp, col, damp, fontAt, hitEnv, ink, lerp, mat, mesh, NOISE, out, paint, rng, smooth, TAU } from '../kit'
+import { box, clamp, col, damp, fontAt, hitEnv, ink, lerp, mat, mesh, NOISE, out, paint, rng, smooth, TAU, type Many } from '../kit'
 import { Set, type Look } from '../set'
+import { Bits, lathe } from './parts'
 
 type G = CanvasRenderingContext2D
 const INK = '#17161a', PAPER = '#efe8da', SEAL = '#c8291f'
@@ -35,7 +37,7 @@ export class S10 extends Set {
     env: 0.35,
     grade: { exposure: 0.98, contrast: 1.05, sat: 1.02, bloom: 0.12, vignette: 0.2, grain: 0.035, focus: 6.6, range: 5, blur: 0.35 },
     cam: { el: 0.085, dist: 7.3, y: 1.1, fov: 32 },
-    crew: ['#25242a', '#3a383d', '#1c1b20', '#4b484b'],
+    crew: ['#25242a', '#3a383d', '#1c1b20', '#4b484b'], floor: -0.3,
     combo: { color: '#1d1b1f', hot: '#c8291f', at: [-0.55, 1.75, -2.2], size: 0.155, shade: 0 },
     ring: '#ff8f6a',
     moves: { easy: ['fist', 'kick', 'groove', 'step', 'twist'], hot: ['fist', 'spin', 'kick', 'copter', 'mill', 'head', 'drunk', 'jack'] },
@@ -54,8 +56,52 @@ export class S10 extends Set {
   private pines: THREE.Mesh[] = []
   private side = 1
   private r = rng(17)
+  private shouts: THREE.Texture[] = []; private roar!: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; private roarT = 9; private roarAt = 0
+  private monks!: Buddies; private jars!: Many; private jarUp = [0, 0, 0, 0, 0]; private smoked!: THREE.Mesh; private smokedUp = 0; private toss!: Toss; private birds!: Many; private flock = 99; private bam: THREE.Group[] = []
+  /** 练武场：左边酒坛子，右边一盘熏鸡架，两溜扎红头巾的饺子武僧；按中一下，身后甩一个大字 */
+  private dojo() {
+    for (const c of [ink('wild', '嘿'), ink('wild', '哈'), ink('wild', '打'), ink('wild', '中'), ink('wild', '好'), ink('wild', '服')]) this.shouts.push(paint(512, 512, (g, w) => { g.clearRect(0, 0, w, w); g.fillStyle = '#fff'; g.font = fontAt('wild', 470); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c, w / 2, w * 0.53) }, { srgb: false }))
+    this.roar = this.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { map: { value: this.shouts[0] }, t: { value: 9 }, c: { value: col(INK) } }, transparent: true, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: NOISE + /* glsl */ `varying vec2 u;uniform sampler2D map;uniform float t;uniform vec3 c;void main(){float q=0.;vec2 j=vec2(fbm(u*9.)-.5,fbm(u*9.+7.)-.5);q=max(texture2D(map,u).a,.55*texture2D(map,u+j*.05*min(t*3.,1.)).a);float dry=smoothstep(.25,.6,fbm(vec2(u.x*5.,u.y*31.))+.35);float show=smoothstep(0.,.12,min(t*7.,1.4)-u.x-(1.-u.y)*.3);gl_FragColor=vec4(c,q*dry*show*smoothstep(1.5,.7,t));}` })))
+    this.roar.visible = false; this.roar.renderOrder = -1
+    // 饺子武僧：扎红头巾
+    const b = new Bits().put(dumplingBuddy(), null).put(new THREE.TorusGeometry(0.205, 0.02, 6, 26, Math.PI), '#c8291f', 0, 0.272, 0.02, -Math.PI / 2 + 0.25, 0, 0, 1.55, 1.0, 1).put(box(0.09, 0.022, 0.03, 0.008), '#c8291f', 0.34, 0.26, -0.02, 0, 0.5, -0.5).put(box(0.08, 0.022, 0.03, 0.008), '#a81f18', 0.35, 0.235, -0.03, 0, 0.7, -0.9)
+    this.monks = this.add(new Buddies([[-2.15, 1.15], [-3.0, 0.75], [-3.85, 0.3], [2.1, 1.2], [3.85, 0.45], [4.5, -0.15]].map(([x, z], i) => ({ x, y: -0.3, z, s: 0.5, yaw: -Math.sign(x) * 0.35, late: (i % 3) * 0.25 })), { geo: b.geo() }))
+    // 酒坛子
+    const j = new Bits().put(lathe([[0, 0], [0.2, 0], [0.33, 0.14], [0.37, 0.3], [0.33, 0.46], [0.2, 0.56], [0.17, 0.6], [0.21, 0.64], [0.2, 0.67], [0, 0.67]], 32), '#2b2a2f').put(new THREE.SphereGeometry(0.2, 18, 10, 0, TAU, 0, Math.PI / 2), '#b3241b', 0, 0.655, 0, 0, 0, 0, 1.05, 0.45, 1.05).put(new THREE.TorusGeometry(0.195, 0.018, 6, 26), '#e8dfcb', 0, 0.63, 0, Math.PI / 2)
+    const jm = mat('#ffffff', { rough: 0.28 }); jm.vertexColors = true; this.jars = this.many(j.geo(), jm, 5)
+    const lab = paint(128, 128, (g, w) => { g.clearRect(0, 0, w, w); g.fillStyle = '#c8291f'; g.save(); g.translate(w / 2, w / 2); g.rotate(Math.PI / 4); g.fillRect(-42, -42, 84, 84); g.restore(); g.fillStyle = '#f3ead8'; g.font = fontAt('wild', 62); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ink('wild', '酒'), w / 2, w * 0.53) })
+    this.tags = this.many(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshStandardMaterial({ map: lab, transparent: true, roughness: 0.8, depthWrite: false }), 5, false)
+    const g = this.add(new THREE.Group(), 2.95, -0.3, 0.9), p = dish(plateGeo(), 1.45, { rough: 0.2 }); this.smoked = dish(chickenRack({ fine: true }), 1.0, { rough: 0.24 }); g.add(p, this.smoked)
+    // 墨竹：一节一节的竿，叶子成把往下垂，画在纸片上
+    const bam = (seed: number) => paint(768, 1024, (g, w, h) => {
+      const r = rng(seed); g.clearRect(0, 0, w, h); g.lineCap = 'round'; g.fillStyle = g.strokeStyle = INK
+      for (const [x0, lean, wide, tone] of [[0.3, 0.16, 26, 0.9], [0.44, 0.05, 17, 0.55], [0.18, 0.2, 13, 0.35]]) for (let i = 0; i < 8; i++) {
+        const y = h - i * h * 0.125, y2 = y - h * 0.118, x = (t: number) => w * (x0 + lean * (1 - t / h) ** 1.5); g.globalAlpha = tone; g.beginPath(); g.moveTo(x(y) - wide / 2, y); g.quadraticCurveTo(x(y) - wide * 0.38, (y + y2) / 2, x(y2) - wide / 2, y2); g.lineTo(x(y2) + wide / 2, y2); g.quadraticCurveTo(x(y) + wide * 0.38, (y + y2) / 2, x(y) + wide / 2, y); g.fill()
+        g.globalAlpha = tone * 0.9; g.lineWidth = 5; g.beginPath(); g.moveTo(x(y2) - wide * 0.7, y2 - 4); g.quadraticCurveTo(x(y2), y2 - 11, x(y2) + wide * 0.7, y2 - 3); g.stroke()
+        if (i < 2) continue
+        const s = i % 2 ? 1 : -1, tx = x(y2) + s * (70 + r() * 90), ty = y2 - 40 + r() * 40; g.lineWidth = 4; g.beginPath(); g.moveTo(x(y2), y2); g.lineTo(tx, ty); g.stroke()
+        for (let q = 0; q < 9; q++) { const a = Math.PI / 2 + (q - 4) * 0.27 + (r() - 0.5) * 0.3 - s * 0.25, l = 95 + r() * 75, ox = tx + (r() - 0.5) * 60, oy = ty + (r() - 0.5) * 34; g.save(); g.translate(ox, oy); g.rotate(a); g.globalAlpha = tone * (0.45 + r() * 0.55); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.34, -13 - r() * 7, l, 0); g.quadraticCurveTo(l * 0.34, 11 + r() * 6, 0, 0); g.fill(); g.restore() }
+      }
+    })
+    for (const s of [-1, 1]) { const q = this.add(new THREE.Group(), s * 5.7, -0.5, -1.7), m = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 5.5).translate(0, 2.75, 0), new THREE.MeshBasicMaterial({ map: bam(s + 6), transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.scale.x = -s; m.renderOrder = -1; q.add(m); this.bam.push(q) }
+    const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.12, 0, 0, -0.1, 0.5, 0.12, -0.12, 0, 0, 0.12, -0.5, 0.12, -0.12, 0, 0, -0.1], 3)); wing.computeVertexNormals(); this.birds = this.many(wing, new THREE.MeshBasicMaterial({ color: INK, side: THREE.DoubleSide, fog: false }), 18, false)
+    this.toss = this.add(new Toss([[dumpling(), 0.36, 0.72], [chickenRack(), 0.44, 0.28]], { floor: -0.28 }))
+  }
+  private tags!: Many
+  private yell(red: boolean) { this.roarAt++; this.roarT = 0; const u = this.roar.material.uniforms, s = this.roarAt % 2 ? 1 : -1; u.map.value = this.shouts[this.roarAt % this.shouts.length]; u.c.value.set(red ? SEAL : INK); this.roar.visible = true; this.roar.position.set(s * 2.15, 2.15, -3.5); this.roar.rotation.z = -s * 0.12 }
+  chorus() { this.yell(true); this.flock = 0; this.monks.cheer(1.7); this.jarUp.fill(1); this.toss.burst(30, 0, 0.6, -2.4, { speed: 4.4, up: 6.6, life: 2.2, spread: 3 }); for (let i = 0; i < 3; i++) this.stroke(i === 1) }
+  fever(l: number) { this.flock = 0; if (l >= 3) { this.toss.rain(24); this.yell(true) } }
+  private spar(k: Tick) {
+    this.monks.step(k); this.roarT += k.dt; const q = this.roarT; this.roar.visible = q < 1.5; this.roar.material.uniforms.t.value = q; this.roar.scale.setScalar(3.3 * (1 + 0.9 * hitEnv(q, 13)) * (1 + 0.04 * k.kick) + 0.25 * q)
+    const spot = [[-2.75, 0, 0.0], [-3.5, 0, -0.25], [-3.1, 0, 0.55], [-3.12, 0.6, -0.08], [-4.3, 0, -0.1]]
+    spot.forEach(([x, y, z], i) => { this.jarUp[i] = damp(this.jarUp[i], 0, 3.4, k.dt); const up = Math.sin(Math.PI * Math.min(1, this.jarUp[i])) * 0.75 + 0.07 * Math.abs(Math.sin(k.beat * Math.PI + i * 1.57)) * k.energy, r = 0.12 * Math.sin(k.beat * Math.PI + i) * k.energy; this.jars.put(i, x, -0.3 + y + up, z, 0, 0, r, 0.95); this.tags.put(i, x - 0.32 * Math.sin(r), -0.3 + y + up + 0.3, z + 0.345, -0.05, 0, r, 0.95) }); this.jars.flush(); this.tags.flush()
+    this.smokedUp = damp(this.smokedUp, 0, 3.2, k.dt); this.smoked.position.y = 0.06 + 0.05 * Math.abs(Math.sin(k.beat * Math.PI)) * k.energy + 0.8 * Math.sin(Math.PI * Math.min(1, this.smokedUp)) ** 0.8; this.smoked.rotation.set(0, -0.4 + this.smokedUp * TAU, 0.1 * Math.sin(k.beat * Math.PI) * k.energy)
+    this.bam.forEach((b, i) => { b.rotation.z = 0.02 * (i ? 1 : -1) + 0.022 * Math.sin(k.beat * Math.PI * 0.5 + i) + 0.05 * k.hit * Math.sin(k.now * 16) })
+    this.flock += k.dt; const f = this.flock / 5; this.birds.visible = f < 1; if (f < 1) { for (let i = 0; i < 18; i++) { const u = f * 1.3 - i * 0.017; this.birds.put(i, lerp(-13, 13, u) + (i % 5) * 0.5, 4.0 + 0.8 * Math.sin(u * 5 + i * 0.4) + (i % 4) * 0.32, -8 - (i % 3), 0, 1.57, 0.5 * Math.sin(k.now * 11 + i), 0.72, 0.72 * (1 + 1.6 * Math.sin(k.now * 11 + i)), 0.72) } this.birds.flush() }
+  }
 
   build() {
+    this.dojo()
     const gl = this.st.gl.renderer
     // 太阳：一笔朱砂
     const sun = bake(gl, 512, 512, /* glsl */ `void main(){vec2 s=u*2.-1.;float r=length(s)/.86;float e=fbm(s*5.)*.17+fbm(s*1.2)*.1;float k=smoothstep(1.,.93,r+e-.1);float dry=smoothstep(.3,.62,fbm(vec2(s.x*3.,s.y*17.))+.3*k);gl_FragColor=vec4(vec3(.80,.13,.075),k*(.78+.22*dry));}`)
@@ -150,12 +196,15 @@ float in_=.80+.20*fbm(p*5.+s);gl_FragColor=vec4(c,k*in_*smoothstep(1.,.55,t));}`
     void k
   }
   hit(j: Judge, combo: number) {
+    if (j === 'miss') this.monks.flop(); else if (j !== 'bad') { this.monks.cheer(1.1); this.jarUp[combo % 5] = 1; this.jarUp[(combo * 3 + 1) % 5] = 1; this.smokedUp = 1 }
+    if (j === 'perfect') { this.yell(combo % 5 === 0); const n = 3 + Math.min(7, combo / 3); this.toss.burst(n, -2.8, 0, 0.6, { speed: 1.8, up: 6 }); this.toss.burst(n, 2.8, 0, 0.7, { speed: 1.8, up: 6 }) }
     if (j === 'miss') { this.floor.uniforms.fade.value = 0.12; for (let i = 0; i < 3; i++) this.splat((this.r() - 0.5) * 6, 0.4 + this.r(), -3.6, 1.2, 1.2); return }
     const p = j === 'perfect'
     this.splat((this.r() < 0.5 ? -1 : 1) * (1.6 + this.r() * 2.8), 1.1 + this.r() * 2, -3.8, (p ? 2.4 : 1.3) + Math.min(3, combo * 0.1), 2.4, p && combo % 5 === 0)
     if (p) { this.stroke(combo % 8 === 0); this.drops.burst(10 + Math.min(34, combo * 2), 0, 0.12, 0.2, { speed: 2.6, up: 4.2, life: 1.3, size: 1.1 }); if (combo > 9) this.splat((this.r() - 0.5) * 7, 2 + this.r(), -5, 4 + this.r() * 2, 2.6) }
   }
   update(k: Tick) {
+    this.spar(k)
     this.ringT = (k.beat / 4) % 1
     const u = this.floor.uniforms
     u.prog.value = k.beat < 0 ? 0 : clamp(out(this.ringT * 1.15) * 1.02); u.fade.value = damp(u.fade.value as number, 1, 0.8, k.dt)

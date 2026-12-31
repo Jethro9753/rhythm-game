@@ -1,4 +1,4 @@
-// 截图：node tools/shot.mjs '<JSON>'，JSON = [{w,h,url,do:[{still:{song,at}}|{eval}|{wait}|{key}|{shot,clip}]}]
+// 截图：node tools/shot.mjs '<JSON>'，JSON = [{w,h,url,do:[{still:{song,at}}|{eval}|{wait}|{key}|{shot,clip}|{save,as}]}]
 // 用无头 Chrome 打开 dist/index.html。没有显卡时会很慢，但画面是对的
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -34,10 +34,11 @@ try {
       if (s.eval) { const v = await ev(s.eval); if (s.print) console.log(s.print, JSON.stringify(v)) }
       if (s.key) for (const t of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: s.key === 'Space' ? ' ' : KEY[s.key] > 36 && KEY[s.key] < 41 ? 'Arrow' + s.key : s.key, code: KEY[s.key] > 36 && KEY[s.key] < 41 ? 'Arrow' + s.key : s.key, windowsVirtualKeyCode: KEY[s.key] }, S)
       if (s.click) for (const t of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type: t, x: s.click[0], y: s.click[1], button: 'left', clickCount: 1 }, S)
+      if (s.save) fs.writeFileSync(path.join(out, s.as), Buffer.from((await ev(s.save)).split(',')[1], 'base64')) // 算出一个 data URL，存成文件
       if (s.shot) { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90, ...(s.clip ? { clip: { x: s.clip[0], y: s.clip[1], width: s.clip[2], height: s.clip[3], scale: s.zoom || 1 } } : {}) }, S); fs.writeFileSync(path.join(out, s.shot + '.jpg'), Buffer.from(r.data, 'base64')) }
     }
     await send('Target.closeTarget', { targetId })
   }
 } catch (e) { console.log('ERR', e.message) }
 console.log([...new Set(logs)].slice(0, 10).join('\n') || '没有报错', at())
-c.close(); ch.kill(); srv.close(); await zz(300); fs.rmSync(prof, { recursive: true, force: true }); process.exit(0)
+c.close(); ch.kill(); srv.close(); await zz(300); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }); process.exit(0)

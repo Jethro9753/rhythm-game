@@ -3,7 +3,7 @@ import { makeChart } from '../core/chart'
 import { beatAt, timeAt } from '../core/clock'
 import { makeGame } from '../core/game'
 import { dropKey } from '../core/key'
-import { best, record } from '../core/records'
+import { best, pouch, record } from '../core/records'
 import { loadSettings, saveSettings } from '../core/settings'
 import type { Dir, Game, GameEvent, Library, Player, Result, Song } from '../core/types'
 import type { Keys } from '../hud/keys'
@@ -11,7 +11,7 @@ import type { Gl } from '../stage/gl'
 import { col, ink } from '../stage/kit'
 import type { Stage } from '../stage/stage'
 import titles from './titles.json'
-import { cheer, JUDGES, LEVELS, mmss, RANK_SAY, wan } from './words'
+import { cheer, HEAT, ICON, JUDGES, LEVELS, mmss, RANK_SAY, wan } from './words'
 
 type Mode = 'hello' | 'pick' | 'play' | 'pause' | 'result' | 'set' | 'tune'
 const FONTS: Record<string, [string, number]> = { hei: ['GHei', 1], song: ['GSong', 0.9], brush: ['GBrush', 1.06], wild: ['GWild', 1.18], grass: ['GGrass', 1.28], cute: ['GCute', 1], fat: ['GFat', 1], wei: ['GWei', 1], lub: ['GLub', 1] }
@@ -36,14 +36,15 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   const pick = el(`<div class="layer"><div class="shade"></div><div class="logo"><b>小</b><b>克</b><b>蹦</b><b>迪</b></div><div class="wheel"></div>
     <div class="hero"><div class="no num"><span></span><i></i></div><h1></h1><div class="meta"></div><div class="levels on">${LEVELS.map(l => `<button data-l="${l.id}">${l.name}</button>`).join('')}</div><div class="say"></div></div>
     <div class="foot"><span><kbd>↑</kbd><kbd>↓</kbd> 换歌</span><span><kbd>←</kbd><kbd>→</kbd> 换难度</span><button class="on start"><kbd>空格</kbd> 开始</button><button class="on auto"><kbd>A</kbd> 看它自己跳</button></div>
-    <div class="corner on"><button class="full">全屏</button><button class="setb">设置</button></div>
+    <div class="corner on"><span class="saved"></span><button class="full">全屏</button><button class="setb">设置</button></div>
     <button class="need on"></button></div>`)
-  const hud = el(`<div class="layer"><div class="line"></div><div class="name"></div><div class="score"><div class="num">0</div><div class="lamps"><i></i><i></i><i></i><i></i></div></div><div class="card"><h2></h2><p></p></div><div class="word"></div><div class="late"></div><div class="tip"></div></div>`)
+  const hud = el(`<div class="layer"><div class="line"></div><div class="name"></div><div class="score"><div class="num">0</div><div class="lamps"><i></i><i></i><i></i><i></i></div><div class="bag"><span data-k="dumpling">${ICON.dumpling}<b class="num">0</b></span><span data-k="rack">${ICON.rack}<b class="num">0</b></span></div></div><div class="card"><h2></h2><p></p></div><div class="late"></div><div class="tip"></div></div>`)
   const pause = el(`<div class="layer on"><div class="mid"><h3>歇会儿</h3><div class="list"><button data-a="go">接着蹦</button><button data-a="again">从头来</button><button data-a="out">换一首</button></div></div></div>`)
-  const end = el(`<div class="layer on"><div class="shade"></div><div class="end"><div class="rank num"></div><div class="say"></div><div class="pts num"></div><div class="tally"></div><div class="act"><button class="main" data-a="again">再来一次 <kbd>空格</kbd></button><button data-a="out">换一首 <kbd>Esc</kbd></button></div></div></div>`)
+  const end = el(`<div class="layer on"><div class="shade"></div><div class="end"><div class="rank num"></div><div class="say"></div><div class="pts num"></div><div class="loot"></div><div class="tally"></div><div class="act"><button class="main" data-a="again">再来一次 <kbd>空格</kbd></button><button data-a="out">换一首 <kbd>Esc</kbd></button></div></div></div>`)
   const sets = el(`<div class="layer on"><div class="mid" style="width:33em"><h3>设置</h3>
     <label class="row"><span>音乐</span><input type="range" min="0" max="100" data-s="music"><output></output></label>
-    <label class="row"><span>按键声</span><input type="range" min="0" max="100" data-s="fx"><output></output></label>
+    <label class="row"><span>音效</span><input type="range" min="0" max="100" data-s="fx"><output></output></label>
+    <div class="row"><span>谁来喊</span><div class="seg" data-g="voice"><button data-v="m">大哥</button><button data-v="f">老妹儿</button><button data-v="off">不喊</button></div></div>
     <label class="row"><span>声音延迟</span><input type="range" min="-200" max="300" step="5" data-s="offset"><output></output></label>
     <div class="row"><span>画质</span><div class="seg" data-g="quality"><button data-v="auto">自动</button><button data-v="high">高</button><button data-v="low">省电</button></div></div>
     <div class="row"><span>闪光</span><div class="seg" data-g="calm"><button data-v="0">正常</button><button data-v="1">少闪一点</button></div></div>
@@ -70,6 +71,7 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     q(hero, '.meta').innerHTML = `<span><span class="num2">${s.bpm}</span> 拍</span><span class="num2">${mmss(s.length)}</span><span>${b ? `最好 <span class="num2">${b.rank}　${wan(b.score)}</span>` : '还没玩过'}</span>`
     for (const e of pick.querySelectorAll<HTMLElement>('.levels button')) e.classList.toggle('me', e.dataset.l === set.level)
     q(hero, '.say').textContent = LEVELS.find(l => l.id === set.level)!.say
+    const p = pouch(); q(pick, '.saved').innerHTML = p.dumpling ? `${ICON.dumpling}<b class="num2">${wan(p.dumpling)}</b>${p.rack ? `${ICON.rack}<b class="num2">${wan(p.rack)}</b>` : ''}` : ''
   }
   function choose(i: number) {
     cur = (i + songs.length) % songs.length
@@ -129,8 +131,14 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   addEventListener('drop', e => { e.preventDefault(); pick.classList.remove('drop'); if (e.dataTransfer?.files.length) { if (mode === 'hello') wake(); void take(e.dataTransfer.files) } })
 
   // ---------- 开打 ----------
-  const word = q(hud, '.word'), late = q(hud, '.late'), card = q(hud, '.card'), tip = q(hud, '.tip'), score = q(hud, '.score .num'), line = q(hud, '.line')
-  let points = 0
+  const late = q(hud, '.late'), card = q(hud, '.card'), tip = q(hud, '.tip'), score = q(hud, '.score .num'), line = q(hud, '.line')
+  let points = 0, lost = 0, heat = 0, chanted = 0, words = ''
+  /** 兜里攒了几个：按出一个 PERFECT 给一个饺子，每连中十下给一个鸡架 */
+  const bag = { dumpling: 0, rack: 0 }, pocket = q(hud, '.bag')
+  keys.party.got = k => {
+    if (mode !== 'play' && mode !== 'pause') return
+    const e = q(pocket, `[data-k=${k}]`); q(e, 'b').textContent = String(++bag[k]); replay(e, 'go'); player.fx.got(k)
+  }
   let starting = false
   async function start(watch = false) {
     if (starting) return
@@ -150,14 +158,15 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
       if (s !== song()) return
     }
     clearTimeout(playT)
-    auto = watch; silent = missing; ended = 0; points = 0; counted = 4
+    auto = watch; silent = missing; ended = 0; points = 0; counted = 4; lost = 0; heat = 0; chanted = 0; bag.dumpling = bag.rack = 0
+    for (const b of pocket.querySelectorAll('b')) b.textContent = '0'
     game = makeGame(s, makeChart(s, set.level), { offset: set.offset, auto })
     game.on(react)
     keys.reset(); stage.play = 1; stage.side = 0; stage.calm = set.calm
     const [f] = face(s)
     q(card, 'h2').textContent = s.title; q(card, 'h2').style.fontFamily = f; q(card, 'h2').style.fontSize = `${s.title.length > 6 ? 5.8 : 7}em`; q(card, 'p').textContent = silent ? '还没放音乐，先空蹦' : auto ? '看它自己跳' : LEVELS.find(l => l.id === set.level)!.name
     q(hud, '.name').innerHTML = `${s.title}<small>${auto ? '看它自己跳' : LEVELS.find(l => l.id === set.level)!.name}</small>`
-    tip.classList.remove('show'); word.className = 'word'; late.className = 'late'
+    tip.classList.remove('show'); late.className = 'late'
     for (const i of hud.querySelectorAll('.lamps i')) i.classList.remove('on_')
     go('play'); replay(card, 'go')
     if (silent) virt = -2.8
@@ -167,26 +176,31 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   function react(e: GameEvent) {
     const s = game!.song
     stage.on(e); keys.on(e, s)
-    if (e.type === 'key') { if (e.ok) player.fx.key(e.index, game!.turn?.keys.length ?? e.index + 1); else player.fx.wrong() }
-    if (e.type === 'turn' && !auto && !best(s.id, set.level)) { tip.classList.toggle('show', e.turn.i < 2); tip.innerHTML = e.turn.flip.some(Boolean) ? '红色的键要<b style="font-weight:400;color:#ff8b7a">反着按</b>' : e.turn.i === 0 ? '先照着按完这一排方向键' : '光走到亮格时，拍一下空格' }
+    if (e.type === 'key') { const t = game!.turn; if (e.ok) player.fx.key(e.index, t?.keys.length ?? e.index + 1); else player.fx.wrong(); if (e.done && t) player.fx.rise(timeAt(s, t.hit) - clock()) }
+    if (e.type === 'turn' && !auto && !best(s.id, set.level)) { tip.classList.toggle('show', e.turn.i < 2); tip.innerHTML = e.turn.flip.some(Boolean) ? '红色的键要<b style="font-weight:400;color:#ff8b7a">反着按</b>' : e.turn.i === 0 ? '先照着按完这一排方向键' : '光走到亮格时，拍一下空格。拍得准给个饺子，连中十下给个鸡架' }
     if (e.type === 'hit') {
       player.fx.hit(e.judge, e.combo)
-      if (e.judge === 'miss') player.muffle(1)
-      word.textContent = cheer(e.judge, e.combo, e.chain); replay(word, 'word', 'go', e.judge, ...(e.judge === 'perfect' && e.chain >= 10 ? ['hot'] : []))
-      word.className = `word go ${e.judge}${e.judge === 'perfect' && e.chain >= 10 ? ' hot' : ''}`
+      if (e.judge === 'miss') player.muffle(1); else player.duck(0.5, 0.62)
+      // 字写的是什么就喊什么。紧接着热度升级的话，改喊那一句
+      words = cheer(e.judge, e.combo, lost); lost = e.combo; const lift = words === JUDGES.perfect ? Math.min(1, (e.chain - 1) / 9) : 0; queueMicrotask(() => { if (words) player.fx.say(words, lift); words = '' })
+      replay(score, 'bump')
       late.className = 'late'
       if (e.delta !== null && (e.judge === 'good' || e.judge === 'bad' || e.judge === 'great')) { void late.offsetWidth; late.textContent = e.delta < 0 ? '早了一点' : '晚了一点'; late.classList.add('go') }
       tip.classList.toggle('show', false)
     }
-    if (e.type === 'fever') hud.querySelectorAll('.lamps i').forEach((i, n) => i.classList.toggle('on_', n < e.level))
+    if (e.type === 'fever') { hud.querySelectorAll('.lamps i').forEach((i, n) => i.classList.toggle('on_', n < e.level)); if (e.level > heat) { words = HEAT[e.level]; player.fx.heat(e.level) } heat = e.level }
     if (e.type === 'end') ended = performance.now() + 1500, finish(e.result)
   }
   let last: Result | null = null, fresh = false
-  function finish(r: Result) { last = r; fresh = record(r) }
+  /** 挣了几个鸡架。最后一个可能还在天上飞，没落进兜里 */
+  const racks = (r: Result) => Math.max(bag.rack, Math.floor(r.maxCombo / 10))
+  function finish(r: Result) { last = r; fresh = record(r); if (!r.auto) pouch({ dumpling: r.counts.perfect, rack: racks(r) }) }
   function results() {
     const r = last!
     q(end, '.rank').textContent = r.rank; q(end, '.say').textContent = r.auto ? '这是它自己跳的，换你来' : RANK_SAY[r.rank]
     q(end, '.pts').innerHTML = `${wan(r.score)}${fresh ? '<small>新纪录</small>' : ''}`
+    q(end, '.loot').innerHTML = r.counts.perfect ? `${ICON.dumpling}<span>挣了 <b class="num2">${r.counts.perfect}</b> 个饺子</span>${racks(r) ? `${ICON.rack}<span><b class="num2">${racks(r)}</b> 个鸡架</span>` : ''}` : ''
+    player.fx.say({ SS: '成精了', S: '嘎嘎带劲', A: '老带劲了', B: '贼带劲', C: '再来一锅', D: '再来一锅' }[r.rank])
     q(end, '.tally').innerHTML = (['perfect', 'great', 'good', 'bad', 'miss'] as const).map(j => `<b class="num">${r.counts[j]}</b><span>${JUDGES[j]}</span>`).join('') + `<b class="num">${r.maxCombo}</b><span>最长连击</span>`
     q(end, '.end').classList.add('show_'); stage.play = 0; stage.side = 1; go('result')
   }
@@ -198,17 +212,17 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
   let backTo: Mode = 'pick'
   const openSet = () => { backTo = mode; for (const i of sets.querySelectorAll<HTMLInputElement>('input')) { const k = i.dataset.s as 'music' | 'fx' | 'offset'; i.value = String(k === 'offset' ? set.offset : Math.round(set[k] * 100)); mark(i) } segs(); go('set') }
   const mark = (i: HTMLInputElement) => { i.style.setProperty('--v', `${((+i.value - +i.min) / (+i.max - +i.min)) * 100}%`); (i.nextElementSibling as HTMLElement).textContent = i.dataset.s === 'offset' ? `${i.value} 毫秒` : i.value }
-  const segs = () => { for (const g of sets.querySelectorAll<HTMLElement>('.seg')) { const v = g.dataset.g === 'calm' ? (set.calm ? '1' : '0') : set.quality; for (const b of g.querySelectorAll<HTMLElement>('button')) b.classList.toggle('me', b.dataset.v === v) } }
+  const segs = () => { for (const g of sets.querySelectorAll<HTMLElement>('.seg')) { const v = g.dataset.g === 'calm' ? (set.calm ? '1' : '0') : g.dataset.g === 'voice' ? set.voice : set.quality; for (const b of g.querySelectorAll<HTMLElement>('button')) b.classList.toggle('me', b.dataset.v === v) } }
   sets.addEventListener('input', e => { const i = e.target as HTMLInputElement, k = i.dataset.s as 'music' | 'fx' | 'offset'; if (!k) return; if (k === 'offset') set.offset = +i.value; else { set[k] = +i.value / 100; player.setVolume({ [k]: set[k] }) } mark(i); save() })
-  sets.addEventListener('change', e => { if ((e.target as HTMLInputElement).dataset.s === 'fx') player.fx.hit('perfect', 3) })
-  sets.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const g = b.parentElement!.dataset.g; if (g === 'quality') { set.quality = b.dataset.v as typeof set.quality; fit() } if (g === 'calm') { set.calm = b.dataset.v === '1'; stage.calm = set.calm } if (g) { segs(); save() } if (b.dataset.a === 'ok') go(backTo); if (b.dataset.a === 'tune') openTune(); if (b.dataset.a === 'clear') void library.clear().then(async () => { have = await library.have(); needs(); player.stop(0.2) }) })
+  sets.addEventListener('change', e => { if ((e.target as HTMLInputElement).dataset.s === 'fx') { player.fx.hit('perfect', 3); player.fx.say('PERFECT') } })
+  sets.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const g = b.parentElement!.dataset.g; if (g === 'quality') { set.quality = b.dataset.v as typeof set.quality; fit() } if (g === 'calm') { set.calm = b.dataset.v === '1'; stage.calm = set.calm } if (g === 'voice') { set.voice = b.dataset.v as typeof set.voice; player.setCaller(set.voice); setTimeout(() => player.fx.say('贼带劲'), 250) } if (g) { segs(); save() } if (b.dataset.a === 'ok') go(backTo); if (b.dataset.a === 'tune') openTune(); if (b.dataset.a === 'clear') void library.clear().then(async () => { have = await library.have(); needs(); player.stop(0.2) }) })
   let taps: number[] = [], beeps: number[] = [], beepT = 0, found = 0
   function openTune() { player.stop(0.2); taps = []; beeps = []; found = set.offset; q(tune, '.dot').textContent = '0'; q(tune, '.r').innerHTML = '&nbsp;'; go('tune'); clearInterval(beepT); const t0 = performance.now() / 1000 + 0.6; let n = 0; beepT = window.setInterval(() => { const t = t0 + n * 0.5; if (performance.now() / 1000 >= t) { player.fx.count(n % 4 ? 1 : 0); beeps.push(performance.now() / 1000); n++ } }, 4) }
   function tapTune(t: number) { taps.push(t); q(tune, '.dot').textContent = String(Math.min(16, taps.length)); const d = q(tune, '.dot'); d.classList.add('down'); setTimeout(() => d.classList.remove('down'), 90); if (taps.length >= 8) { const r = offsetFrom(taps, beeps); found = Math.round(r.offset); q(tune, '.r').textContent = r.enough ? `你按的比声音晚 ${found} 毫秒` : '再按几下' } if (taps.length >= 16) clearInterval(beepT) }
   tune.addEventListener('click', e => { const a = (e.target as HTMLElement).closest('button')?.dataset.a; if (!a) return; if (a === 'redo') return openTune(); clearInterval(beepT); if (a === 'ok') { set.offset = found; save() } go('pick'); preview(); void a })
 
   // ---------- 按键 ----------
-  function wake() { if (unlocked) return; unlocked = true; void player.unlock().then(() => { player.setVolume({ music: set.music, fx: set.fx }); player.fx.ui('ok'); preview() }); go('pick'); stage.side = 1; paint(); replay(hero, 'in') }
+  function wake() { if (unlocked) return; unlocked = true; void player.unlock().then(() => { player.setVolume({ music: set.music, fx: set.fx }); player.setCaller(set.voice); player.fx.ui('ok'); preview() }); go('pick'); stage.side = 1; paint(); replay(hero, 'in') }
   const levelBy = (d: number) => { const i = LEVELS.findIndex(l => l.id === set.level); set.level = LEVELS[(i + d + LEVELS.length) % LEVELS.length].id; save(); player.fx.ui('move'); paint() }
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}) }
   const menu = (box: HTMLElement, d: number) => { const l = [...box.querySelectorAll<HTMLElement>('.list button')], i = l.findIndex(b => b.classList.contains('me')); l.forEach(b => b.classList.remove('me')); l[(i + d + l.length) % l.length].classList.add('me'); player.fx.ui('move') }
@@ -247,6 +261,8 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     if (set.quality === 'low') gl.scale = Math.min(gl.scale, 0.8)
     if (set.quality === 'high') gl.scale = 1
     gl.resize(w, h, r); stage.resize(w, h); keys.resize(w, h)
+    // 飞过去的饺子落在图标上
+    const b = pocket.getBoundingClientRect(); if (b.width) keys.party.bag.set(((b.left + b.width / 2) / w - 0.5) * keys.party.wide, (0.5 - (b.top + b.height / 2) / h) * 10)
   }
   addEventListener('resize', () => { fit(); paint() })
   // 卡就把画面分辨率降一点，不卡再慢慢加回来
@@ -272,7 +288,10 @@ export function startApp(o: { songs: Song[]; gl: Gl; stage: Stage; keys: Keys; l
     if (mode === 'play' || mode === 'pause' || mode === 'result') { if (silent && mode !== 'pause') virt += dt; t = clock() } else if (player.playing) t = player.time(); else { virt += dt; const [a, b] = chorus(s); if (virt > b) virt = a; t = virt }
     if (mode === 'play' && game) {
       const b = beatAt(s, t)
-      for (const n of [3, 2, 1, 0]) if (counted > n && b >= -n) { counted = n; player.fx.count(n as 0 | 1 | 2 | 3) }
+      for (const n of [3, 2, 1, 0]) if (counted > n && b >= -n) { counted = n; player.fx.count(n as 0 | 1 | 2 | 3); player.fx.say(['走你', '一', '二', '三'][n]) }
+      // 场子滚烫的时候，每四小节的最后一小节大伙儿跟着喊「嘿」
+      const nx = Math.floor(b) + 1, part = s.parts.findLast(p => nx >= p.at)
+      if (nx > chanted && timeAt(s, nx) - t < 0.12) { chanted = nx; if (game.fever >= 3 && part && part.energy > 0.6 && (nx - part.at) % 16 >= 12) player.fx.chant(timeAt(s, nx) - t) }
       game.tick(t)
       points += (game.score - points) * (1 - Math.exp(-9 * dt)); score.textContent = wan(points)
       line.style.transform = `scaleX(${Math.min(1, Math.max(0, t / s.length))})`

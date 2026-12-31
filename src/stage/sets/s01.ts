@@ -2,9 +2,11 @@ import * as THREE from 'three'
 import type { Judge } from '../../core/types'
 import { floral, RED_CLOTH } from '../cloth'
 import type { Tick } from '../conductor'
+import { Buddies, chickenRack, chili, corn, dip, dish, dumpling, frozenPear, garlic, pile, plateGeo, steam, Toss, trayGeo, trayRings } from '../food'
 import { beam, beamOn, Drift, flame, flameOn, halo, haloOn, Spray, SUN } from '../fx'
 import { back, box, clamp, col, damp, fontAt, hitEnv, ink, lerp, mat, mesh, NOISE, out, paint, rng, smooth, TAU, type Many } from '../kit'
 import { Set, type Look } from '../set'
+import { Bits, Boombox } from './parts'
 
 type G = CanvasRenderingContext2D
 const GOOD = [ink('song', '蹦迪'), ink('song', '唠嗑'), ink('song', '搓澡'), ink('song', '烫头'), ink('song', '喝两口'), ink('song', '睡到自然醒')]
@@ -23,10 +25,10 @@ export class S01 extends Set {
     env: 0.4,
     grade: { exposure: 1.08, contrast: 1.08, sat: 1.0, lo: '#f3f2ff', hi: '#fff7ea', bloom: 0.5, focus: 6.6, range: 3.4, blur: 0.55, vignette: 0.58 },
     cam: { el: 0.1, dist: 7.3, y: 1.12, fov: 32 },
-    crew: ['#2f4a66', '#5d6a45', '#8a2f2a', '#8c8577'],
+    crew: ['#2f4a66', '#5d6a45', '#8a2f2a', '#8c8577'], floor: -0.52, spread: 0.8,
     combo: { color: '#1b6a49', hot: '#c9271c', at: [0, 1.42, -3.1], size: 0.16, shade: 0 },
     ring: '#ffb469',
-    moves: { easy: ['drunk', 'groove', 'wave', 'step', 'squat', 'twist'], hot: ['drunk', 'spin', 'yangko', 'head', 'mill', 'flower', 'jack', 'slide'] },
+    moves: { easy: ['drunk', 'groove', 'wave', 'step', 'squat', 'twist'], hot: ['drunk', 'spin', 'yangko', 'guitar', 'head', 'mill', 'flower', 'jack', 'slide', 'cossack'] },
   }
   private pages: THREE.Texture[] = []
   private page!: THREE.MeshStandardMaterial; private at = 0
@@ -38,8 +40,52 @@ export class S01 extends Set {
   private pend!: THREE.Group; private stove!: THREE.Mesh; private stoveUp = 0.3; private stoveLight = new THREE.PointLight('#ff7a2e', 0, 5, 1.6)
   private scraps!: Spray; private wine!: Spray; private storm!: Drift; private light!: THREE.Mesh; private glory = 9; private blow = 9
   private swing = 0
+  private buddies!: Buddies; private tray = new THREE.Group(); private roast!: THREE.Mesh; private roastUp = 0
+  private strands: THREE.Group[] = []; private pears!: Many; private box = new Boombox(); private toss!: Toss
+
+  /** 吃的喝的、墙上挂的：炕上一帘饺子一盘鸡架，窗台上冻着梨 */
+  private feast() {
+    // 左前：盖帘上码着饺子，站起来的那几个跟着蹦
+    this.tray.position.set(-2.75, -0.5, 0.95); this.tray.rotation.set(0.1, 0.3, 0.05); this.add(this.tray)
+    this.tray.add(dish(trayGeo(0.86), 1, { rough: 0.8 }))
+    const ring = trayRings(0.86, 0.3), up = [0, 3, 8, 12, 17], flatOnes = ring.filter((_, i) => !up.includes(i)), lie = pile(dumpling(), flatOnes.length, 0.29)
+    flatOnes.forEach(([x, z, a], i) => lie.put(i, x, 0.07, z, 0, a, 0, 0.29)); lie.flush(); this.tray.add(lie)
+    this.buddies = new Buddies(ring.filter((_, i) => up.includes(i)).map(([x, z]) => ({ x, y: 0.07, z, s: 0.38, yaw: 0.35 }))); this.tray.add(this.buddies)
+    this.drift(steam(-2.75, -0.35, 0.8, 1.3, 1.2, 22))
+    // 右前：一盘烤鸡架，蘸料、蒜
+    const g = this.add(new THREE.Group(), 2.8, -0.52, 0.95); g.rotation.y = -0.35
+    g.add(dish(plateGeo(), 1.5, { rough: 0.2 })); this.roast = dish(chickenRack({ fine: true }), 1.02, { rough: 0.28 }); this.roast.position.y = 0.06; this.roast.rotation.y = 0.5; g.add(this.roast)
+    const d = dish(dip(), 0.5, { rough: 0.15 }); d.position.set(-0.86, 0, 0.3); const c = dish(garlic(), 0.34); c.position.set(0.82, 0, 0.42); const c2 = dish(garlic(), 0.3); c2.position.set(0.62, 0, 0.68); g.add(d, c, c2)
+    this.drift(steam(2.8, -0.3, 0.8, 0.9, 1.1, 14))
+    // 墙上：辣椒串、蒜辫子、苞米
+    for (const [x, y, n, kind] of [[-2.62, 3.75, 9, 0], [-2.2, 3.85, 7, 1], [-1.86, 3.7, 6, 2], [1.98, 3.8, 9, 0]] as [number, number, number, number][]) {
+      const s = new THREE.Group(), b = new Bits(); b.bar('#b58a4c', [0, 0.1, 0], [0, -n * 0.24, 0], 0.013, 5)
+      for (let i = 0; i < n; i++) for (const q of [-1, 1]) {
+        const t = -0.1 - i * 0.235
+        if (kind === 0) b.put(chili(), null, q * 0.05, t, 0.05, 0, q * 0.5, q > 0 ? -1.15 : -2.0, 0.36)
+        if (kind === 1) b.put(garlic(), null, q * 0.085, t - 0.1, 0.05, 0.2, i, q * 0.3, 0.27)
+        if (kind === 2) b.put(corn(), null, q * 0.07, t - 0.12, 0.06, 0, 0, q > 0 ? 1.4 : 1.75, 0.62)
+      }
+      s.add(b.mesh({ rough: 0.4 })); s.position.set(x, y, -3.34); this.strands.push(this.add(s))
+    }
+    this.pears = this.add(pile(frozenPear(), 6, 0.36)); (this.pears.material as THREE.MeshStandardMaterial).roughness = 0.22
+    // 炕梢的录音机
+    this.add(mesh(box(1.9, 0.34, 0.66, 0.05), mat('#6b3420', { rough: 0.45 }), -2.42, -0.36, -2.78))
+    this.box.position.set(-2.42, -0.19, -2.75); this.box.rotation.y = 0.12; const hold = this.add(new THREE.Group()); hold.add(this.box)
+    // 窗花
+    const cutout = paint(256, 256, (g, w) => {
+      g.clearRect(0, 0, w, w); g.translate(w / 2, w / 2); g.fillStyle = '#d5281e'
+      for (let i = 0; i < 8; i++) { g.save(); g.rotate((i / 8) * TAU); g.beginPath(); g.moveTo(0, -18); g.bezierCurveTo(34, -50, 30, -96, 0, -118); g.bezierCurveTo(-30, -96, -34, -50, 0, -18); g.fill(); g.beginPath(); g.arc(44, -78, 13, 0, TAU); g.fill(); g.restore() }
+      g.globalCompositeOperation = 'destination-out'
+      for (let i = 0; i < 8; i++) { g.save(); g.rotate((i / 8) * TAU); g.beginPath(); g.ellipse(0, -74, 8, 24, 0, 0, TAU); g.fill(); for (const y of [-46, -100]) { g.beginPath(); g.moveTo(-12, y); g.lineTo(0, y - 9); g.lineTo(12, y); g.lineTo(0, y + 5); g.fill() } g.beginPath(); g.arc(44, -78, 6, 0, TAU); g.fill(); g.restore() }
+      g.beginPath(); g.arc(0, 0, 11, 0, TAU); g.fill()
+    })
+    for (const [x, y, s] of [[-4.8, 2.53, 0.66], [-3.9, 1.77, 0.6]]) this.add(new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: cutout, transparent: true, color: '#e8a08a', depthWrite: false })), x, y, -3.5)
+    this.toss = this.add(new Toss([[dumpling(), 0.3, 0.74], [chickenRack(), 0.42, 0.26]], { floor: -0.5 }))
+  }
 
   build() {
+    this.feast()
     // 报纸糊的墙
     const news = paint(2048, 1024, (g, w, h) => {
       const R = rng(8); g.fillStyle = '#a58d68'; g.fillRect(0, 0, w, h)
@@ -108,9 +154,12 @@ float f=texture2D(ice,fract(u*vec2(3.,3.))).r;vec2 e=min(fract(u*3.),1.-fract(u*
   private turn(n: number) { this.at = n; this.page.map = this.pages[n % 6]; this.page.needsUpdate = true }
   private rip() { const f = this.fly[this.next]; this.next = (this.next + 1) % this.fly.length; f.t = 0; f.s = this.next % 2 ? 1 : -1; f.r = Math.random(); this.turn(this.at + 1) }
   bar(n: number, k: Tick) { if (k.part.kind === 'verse' || !this.st.play) this.rip(); void n }
+  chorus() { for (let i = 0; i < 5; i++) this.rip(); this.blow = 0; this.hop.fill(1.6); this.toss.burst(26, 0, 0.4, -2.0, { speed: 4, up: 7, life: 2.2, spread: 3 }); this.buddies.cheer(1.6) }
+  fever(l: number) { if (l >= 3) { this.toss.rain(22); this.dreamTo = 0 } }
   hit(j: Judge, combo: number) {
-    if (j === 'miss') { this.dreamTo = 0; return }
-    if (j === 'perfect' || j === 'great') this.rip()
+    if (j === 'miss') { this.dreamTo = 0; this.buddies.flop(); return }
+    if (j === 'perfect' || j === 'great') { this.rip(); this.roastUp = 1; this.buddies.cheer(j === 'perfect' ? 1.2 : 0.7) }
+    if (j === 'perfect') { const n = 3 + Math.min(7, combo / 3); this.toss.burst(n, -2.5, 0, 0.6, { speed: 1.4, up: 6 }); this.toss.burst(n, 2.5, 0, 0.6, { speed: 1.4, up: 6 }) }
     if (j === 'perfect') { this.scraps.burst(14 + Math.min(50, combo * 3), 0, 1.9, -2.9, { speed: 3, up: 3, life: 2.6, spread: 2.4 }); if (combo > 9) { this.rip(); this.rip() } for (let i = 0; i < 16; i++) if ((i + combo) % 3 === 0) this.hop[i] = 1 }
   }
   cue(n: string, k: Tick) {
@@ -127,6 +176,10 @@ float f=texture2D(ice,fract(u*vec2(3.,3.))).r;vec2 e=min(fract(u*3.),1.-fract(u*
   }
   update(k: Tick) {
     const b = k.beat, w = 0.1 + 0.13 * k.energy + 0.05 * k.fever + 0.18 * this.dream
+    this.buddies.step(k); this.box.step(k.low, k.mid, k.high, k.kick); this.tray.rotation.z = 0.05 + 0.02 * Math.sin(b * Math.PI) * k.energy
+    this.roastUp = damp(this.roastUp, 0, 3.4, k.dt); this.roast.position.y = 0.06 + 0.05 * Math.abs(Math.sin(b * Math.PI)) * k.energy + 0.75 * Math.sin(Math.PI * Math.min(1, this.roastUp)) ** 0.8; this.roast.rotation.set(0, 0.5 + this.roastUp * TAU, 0.12 * Math.sin(b * Math.PI) * k.energy)
+    this.strands.forEach((s, i) => { s.rotation.z = (0.05 + 0.09 * k.energy) * Math.sin(b * Math.PI * 0.5 + i * 0.7) + 0.05 * k.hit * Math.sin(k.now * 22 + i) })
+    for (let i = 0; i < 6; i++) { const h = Math.abs(Math.sin(b * Math.PI + (i % 2) * 1.57)) * 0.16 * k.energy + 0.3 * k.hit * Math.abs(Math.sin(k.now * 8 + i)); this.pears.put(i, -5.45 + i * 0.44, 0.92 + h, -3.18, 0, i * 1.7, 0.18 * Math.sin(b * Math.PI + i) * k.energy, 0.36) } this.pears.flush()
     this.dream = damp(this.dream, this.dreamTo, 1.1, k.dt)
     // 灯泡两拍一个来回，影子跟着走
     this.swing = damp(this.swing, w, 2, k.dt); const a = this.swing * Math.sin(b * Math.PI * 0.5), a2 = this.swing * 0.5 * Math.cos(b * Math.PI * 0.5)

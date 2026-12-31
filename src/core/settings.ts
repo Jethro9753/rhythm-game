@@ -1,7 +1,7 @@
 import type { Settings } from './types'
 
 const KEY = 'rhythm-game.settings'
-const DEFAULTS: Settings = { level: 'normal', offset: 0, music: 0.8, fx: 0.8, quality: 'auto', calm: false }
+const DEFAULTS: Settings = { level: 'normal', offset: 0, music: 0.8, fx: 0.8, quality: 'auto', voice: 'm', calm: false }
 
 /** 一项一项地认，坏掉的那一项用默认值 */
 export function loadSettings(): Settings {
@@ -16,6 +16,7 @@ export function loadSettings(): Settings {
     music: num(raw.music, 0, 1, DEFAULTS.music),
     fx: num(raw.fx, 0, 1, DEFAULTS.fx),
     quality: one(raw.quality, ['auto', 'high', 'low'], DEFAULTS.quality),
+    voice: one(raw.voice, ['m', 'f', 'off'], DEFAULTS.voice),
     calm: one(raw.calm, [true, false], DEFAULTS.calm),
   }
 }
